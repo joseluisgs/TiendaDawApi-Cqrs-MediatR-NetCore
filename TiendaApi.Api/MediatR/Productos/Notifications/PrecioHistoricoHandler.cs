@@ -28,21 +28,21 @@ public class PrecioHistoricoHandler(IHistorialRepository historialRepository)
             return; // no es un cambio de precio: nada que registrar
         }
 
-        await RegistrarPrecioAsync(notification.Producto.Id, (double)notification.Producto.Precio);
+        await RegistrarPrecioAsync(notification.Producto.Id, notification.Producto.Precio);
     }
 
     /// <summary>
     ///     Registra el precio de nacimiento del producto en las tablas de serie.
     /// </summary>
     public async Task Handle(ProductoCreadoNotification notification, CancellationToken cancellationToken) {
-        await RegistrarPrecioAsync(notification.Producto.Id, (double)notification.Producto.Precio);
+        await RegistrarPrecioAsync(notification.Producto.Id, notification.Producto.Precio);
     }
 
     /// <summary>
     ///     Escritura compartida por ambos eventos: crea el punto de precio en las
     ///     dos tablas de serie (Q-A histórico + Q-C informe del día).
     /// </summary>
-    private async Task RegistrarPrecioAsync(long productoId, double precio) {
+    private async Task RegistrarPrecioAsync(long productoId, decimal precio) {
         try {
             await historialRepository.RegistrarPrecioAsync(productoId, precio);
         } catch (Exception ex) {
