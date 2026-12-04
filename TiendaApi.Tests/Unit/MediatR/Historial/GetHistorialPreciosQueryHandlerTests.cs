@@ -31,7 +31,7 @@ public class GetHistorialPreciosQueryHandlerTests {
 
     [Test]
     public async Task Handle_SerieDisponible_DevuelveLaSerieDeLaFachada() {
-        var serie = new List<HistorialPrecioDto> { new(DateTime.UtcNow, 1299.99) };
+        var serie = new List<HistorialPrecioDto> { new(DateTime.UtcNow, 1299.99m) };
         _service.Setup(s => s.GetHistorialPreciosAsync(1, null, null, 50))
             .ReturnsAsync(Result.Success<IReadOnlyList<HistorialPrecioDto>, DomainError>(serie));
 

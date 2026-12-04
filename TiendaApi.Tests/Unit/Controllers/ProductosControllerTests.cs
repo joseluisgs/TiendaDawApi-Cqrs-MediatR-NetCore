@@ -236,7 +236,7 @@ public class ProductosControllerTests {
     public async Task GetHistorialPrecios_Exitoso_RetornaLaSerie() {
         // La serie viene de la fachada del historial (Cassandra) via query
         var serie = new List<HistorialPrecioDto> {
-            new(DateTime.UtcNow, 79.99)
+            new(DateTime.UtcNow, 79.99m)
         };
         _mediator.Setup(m => m.Send(It.IsAny<GetHistorialPreciosQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyList<HistorialPrecioDto>, DomainError>(serie));
