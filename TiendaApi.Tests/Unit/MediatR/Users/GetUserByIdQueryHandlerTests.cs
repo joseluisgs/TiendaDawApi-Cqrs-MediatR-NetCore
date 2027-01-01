@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Moq;
@@ -30,8 +30,11 @@ public class GetUserByIdQueryHandlerTests {
 
         Result<UserDto, DomainError> result = await handler.Handle(new GetUserByIdQuery(1), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Username.Should().Be("juan");
+        var x = result switch {
+            UserDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        x.Username.Should().Be("juan");
     }
 
     [Test]
@@ -45,7 +48,7 @@ public class GetUserByIdQueryHandlerTests {
 
         Result<UserDto, DomainError> result = await handler.Handle(new GetUserByIdQuery(999), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -59,6 +62,6 @@ public class GetUserByIdQueryHandlerTests {
 
         Result<UserDto, DomainError> result = await handler.Handle(new GetUserByIdQuery(1), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

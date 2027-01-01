@@ -21,7 +21,7 @@ namespace TiendaApi.Api.Dtos.Common;
 /// <example>
 ///     Ejemplo de uso con productos:
 ///     <code>
-/// var resultado = new PagedResult&lt;ProductoDto&gt;
+/// var resultado = new <see cref="PagedResult{T}"/>
 /// {
 ///     Items = productosPaginaActual,
 ///     TotalCount = 150,
@@ -56,7 +56,7 @@ public record PagedResult<T> {
     ///     El número de elementos coincide con PageSize (excepto en la última página).
     /// </remarks>
     /// <example>
-    ///     <code>new List&lt;ProductoDto&gt; { prod1, prod2, prod3 }</code>
+    ///     <code>new <see cref="List{T}"/> { prod1, prod2, prod3 }</code>
     /// </example>
     public IEnumerable<T> Items { get; init; } = Enumerable.Empty<T>();
 

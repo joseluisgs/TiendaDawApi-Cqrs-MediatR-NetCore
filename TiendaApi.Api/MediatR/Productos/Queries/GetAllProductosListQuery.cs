@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Dtos.Productos;
 using TiendaApi.Api.Errors;
@@ -24,6 +24,6 @@ public class GetAllProductosListQueryHandler(IProductoService service)
         GetAllProductosListQuery request, CancellationToken cancellationToken) {
         IReadOnlyList<ProductoRead> productos = await service.GetAllAsync();
         var dtos = productos.Select(p => p.ToDto()).ToList();
-        return Result.Success<IReadOnlyList<ProductoDto>, DomainError>(dtos);
+        return dtos;
     }
 }

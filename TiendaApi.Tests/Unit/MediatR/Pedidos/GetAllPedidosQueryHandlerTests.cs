@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MongoDB.Bson;
 using Moq;
@@ -28,8 +28,11 @@ public class GetAllPedidosQueryHandlerTests {
         Result<PagedResult<PedidoDto>, DomainError> result =
             await handler.Handle(new GetAllPedidosQuery(0, 10), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().HaveCount(2);
+        var x = result switch {
+            PagedResult<PedidoDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        x.Items.Should().HaveCount(2);
     }
 
     [Test]
@@ -42,7 +45,10 @@ public class GetAllPedidosQueryHandlerTests {
         Result<PagedResult<PedidoDto>, DomainError> result =
             await handler.Handle(new GetAllPedidosQuery(0, 10), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().BeEmpty();
+        var x = result switch {
+            PagedResult<PedidoDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        x.Items.Should().BeEmpty();
     }
 }

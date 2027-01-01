@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentValidation;
 using FluentValidation.Results;
 using TiendaApi.Api.Dtos.Auth;
@@ -25,20 +25,20 @@ public class AuthService(
 ) : IAuthService {
     /// <summary>
     ///     Registra un nuevo usuario.
-    ///     Devuelve: Result.Success(AuthResponseDto) | Result.Failure(Validation/Conflict)
+    ///     Devuelve: AuthResponseDto o error Validation/Conflict
     /// </summary>
     public async Task<Result<AuthResponseDto, DomainError>> SignUpAsync(RegisterDto dto) {
         string? sanitizedUsername = dto.Username?.Replace("\n", "").Replace("\r", "");
         logger.LogInformation("SignUp request for username: {Username}", sanitizedUsername);
 
-        UnitResult<DomainError> validationResult = await ValidateRegistrationAsync(dto);
-        if (validationResult.IsFailure) {
-            return Result.Failure<AuthResponseDto, DomainError>(validationResult.Error);
+        Result<bool, DomainError> validationResult = await ValidateRegistrationAsync(dto);
+        if (validationResult is DomainError validationError) {
+            return validationError;
         }
 
-        UnitResult<DomainError> duplicateCheck = await CheckDuplicatesAsync(dto);
-        if (duplicateCheck.IsFailure) {
-            return Result.Failure<AuthResponseDto, DomainError>(duplicateCheck.Error);
+        Result<bool, DomainError> duplicateCheck = await CheckDuplicatesAsync(dto);
+        if (duplicateCheck is DomainError duplicateError) {
+            return duplicateError;
         }
 
         string passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password, 11);
@@ -56,55 +56,55 @@ public class AuthService(
 
         logger.LogInformation("User registered successfully: {Username}", sanitizedUsername);
 
-        return Result.Success<AuthResponseDto, DomainError>(authResponse);
+        return authResponse;
     }
 
     /// <summary>
     ///     Autentica un usuario existente.
-    ///     Devuelve: Result.Success(AuthResponseDto) | Result.Failure(Validation/Unauthorized/NotFound)
+    ///     Devuelve: AuthResponseDto o error Validation/Unauthorized/NotFound
     /// </summary>
     public async Task<Result<AuthResponseDto, DomainError>> SignInAsync(LoginDto dto) {
         string? sanitizedUsername = dto.Username?.Replace("\n", "").Replace("\r", "");
         logger.LogInformation("SignIn request for username: {Username}", sanitizedUsername);
 
-        UnitResult<DomainError> validationResult = await ValidateLoginAsync(dto);
-        if (validationResult.IsFailure) {
-            return Result.Failure<AuthResponseDto, DomainError>(validationResult.Error);
+        Result<bool, DomainError> validationResult = await ValidateLoginAsync(dto);
+        if (validationResult is DomainError validationError) {
+            return validationError;
         }
 
         User? user = await userRepository.FindByUsernameAsync(dto.Username!);
         if (user is null) {
             logger.LogWarning("SignIn fallido: Usuario no encontrado - {Username}", sanitizedUsername);
-            return Result.Failure<AuthResponseDto, DomainError>(
+            return 
                 AuthErrors.CredencialesInvalidas()
-            );
+            ;
         }
 
         bool passwordValid = BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash);
         if (!passwordValid) {
             logger.LogWarning("SignIn fallido: Password inválido - {Username}", sanitizedUsername);
-            return Result.Failure<AuthResponseDto, DomainError>(
+            return 
                 AuthErrors.CredencialesInvalidas()
-            );
+            ;
         }
 
         AuthResponseDto authResponse = GenerateAuthResponse(user);
         logger.LogInformation("Usuario inició sesión correctamente: {Username}", sanitizedUsername);
 
-        return Result.Success<AuthResponseDto, DomainError>(authResponse);
+        return authResponse;
     }
 
     /// <summary>
     ///     Inicia sesión con un proveedor externo (OAuth 2.0).
     ///     Flujo: buscar vinculación → buscar por email → crear usuario → generar JWT.
-    ///     Devuelve: Result.Success(AuthResponseDto) | Result.Failure(BusinessRule)
+    ///     Devuelve: AuthResponseDto o error BusinessRule
     /// </summary>
     public async Task<Result<AuthResponseDto, DomainError>> LoginExternalAsync(ExternalLoginDto info) {
         logger.LogInformation("Login externo con {Provider}", info.LoginProvider);
 
         if (string.IsNullOrWhiteSpace(info.Email)) {
-            return Result.Failure<AuthResponseDto, DomainError>(
-                new BusinessRuleError("El proveedor no devolvió email; no se puede identificar al usuario"));
+            return 
+                new BusinessRuleError("El proveedor no devolvió email; no se puede identificar al usuario");
         }
 
         // 1. ¿Ya existe una vinculación a este login externo?
@@ -151,14 +151,14 @@ public class AuthService(
         }
 
         // 5. Generar JWT propio (mismo flujo que login normal)
-        return Result.Success<AuthResponseDto, DomainError>(GenerateAuthResponse(user));
+        return GenerateAuthResponse(user);
     }
 
     /// <summary>
     ///     Valida el registro usando FluentValidation.
-    ///     Devuelve: UnitResult.Success | UnitResult.Failure(Validation)
+    ///     Devuelve: true (éxito) o error Validation
     /// </summary>
-    private async Task<UnitResult<DomainError>> ValidateRegistrationAsync(RegisterDto dto) {
+    private async Task<Result<bool, DomainError>> ValidateRegistrationAsync(RegisterDto dto) {
         ValidationResult validationResult = await registerValidator.ValidateAsync(dto);
 
         if (!validationResult.IsValid) {
@@ -169,19 +169,19 @@ public class AuthService(
                     g => g.Select(e => e.ErrorMessage).ToArray()
                 );
 
-            return UnitResult.Failure<DomainError>(
+            return 
                 AuthErrors.ValidacionConCampos(errors)
-            );
+            ;
         }
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 
     /// <summary>
     ///     Valida el login usando FluentValidation.
-    ///     Devuelve: UnitResult.Success | UnitResult.Failure(Validation)
+    ///     Devuelve: true (éxito) o error Validation
     /// </summary>
-    private async Task<UnitResult<DomainError>> ValidateLoginAsync(LoginDto dto) {
+    private async Task<Result<bool, DomainError>> ValidateLoginAsync(LoginDto dto) {
         ValidationResult validationResult = await loginValidator.ValidateAsync(dto);
 
         if (!validationResult.IsValid) {
@@ -192,30 +192,30 @@ public class AuthService(
                     g => g.Select(e => e.ErrorMessage).ToArray()
                 );
 
-            return UnitResult.Failure<DomainError>(
+            return 
                 AuthErrors.ValidacionConCampos(errors)
-            );
+            ;
         }
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 
     /// <summary>
     ///     Verifica duplicados de username y email.
-    ///     Devuelve: UnitResult.Success | UnitResult.Failure(Conflict)
+    ///     Devuelve: true (éxito) o error Conflict
     /// </summary>
-    private async Task<UnitResult<DomainError>> CheckDuplicatesAsync(RegisterDto dto) {
+    private async Task<Result<bool, DomainError>> CheckDuplicatesAsync(RegisterDto dto) {
         User? existingUser = await userRepository.FindByUsernameAsync(dto.Username!);
         if (existingUser is not null) {
-            return UnitResult.Failure<DomainError>(AuthErrors.UsernameExistente(dto.Username!));
+            return AuthErrors.UsernameExistente(dto.Username!);
         }
 
         User? existingEmail = await userRepository.FindByEmailAsync(dto.Email!);
         if (existingEmail is not null) {
-            return UnitResult.Failure<DomainError>(AuthErrors.EmailExistente(dto.Email!));
+            return AuthErrors.EmailExistente(dto.Email!);
         }
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 
     /// <summary>

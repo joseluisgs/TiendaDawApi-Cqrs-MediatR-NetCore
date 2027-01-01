@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Serilog;
 using TiendaApi.Api.Dtos.Common;
@@ -35,7 +35,7 @@ public class GetAllUsersPagedQueryHandler(
         string cacheKey = $"usuarios:paged:{request.Filter}";
         PagedResult<UserDto>? cached = await cacheService.GetAsync<PagedResult<UserDto>>(cacheKey);
         if (cached is not null) {
-            return Result.Success<PagedResult<UserDto>, DomainError>(cached);
+            return cached;
         }
 
         (IEnumerable<User> users, int totalCount) = await repository.FindAllPagedAsync(request.Filter);
@@ -52,6 +52,6 @@ public class GetAllUsersPagedQueryHandler(
             }
         });
 
-        return Result.Success<PagedResult<UserDto>, DomainError>(pagedResult);
+        return pagedResult;
     }
 }

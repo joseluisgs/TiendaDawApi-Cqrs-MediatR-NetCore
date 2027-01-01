@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Hosting;
@@ -166,16 +166,22 @@ public class PedidosEfHandlerIntegrationTests {
     public async Task FindAllAsync_SinPedidos_RetornaListaVacia() {
         Result<IEnumerable<PedidoDto>, DomainError> result = await _mediator!.Send(new GetAllPedidosListQuery());
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
+        var pedidos = result switch {
+            IEnumerable<PedidoDto> valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pedidos.Should().NotBeNull();
     }
 
     [Test]
     public async Task FindByUserIdAsync_SinPedidos_RetornaListaVacia() {
         Result<IEnumerable<PedidoDto>, DomainError> result = await _mediator!.Send(new GetMyPedidosQuery(_userId));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
+        var pedidos = result switch {
+            IEnumerable<PedidoDto> valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pedidos.Should().NotBeNull();
     }
 
     [Test]
@@ -183,7 +189,7 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PedidoDto, DomainError> result =
             await _mediator!.Send(new GetPedidoByIdQuery("507f1f77bcf86cd799439011"));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -191,10 +197,13 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PedidoDto, DomainError> result =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, 2)));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Id.Should().NotBeNullOrEmpty();
-        result.Value.Items.Should().HaveCount(1);
+        var pedido = result switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pedido.Should().NotBeNull();
+        pedido.Id.Should().NotBeNullOrEmpty();
+        pedido.Items.Should().HaveCount(1);
     }
 
     [Test]
@@ -203,7 +212,7 @@ public class PedidosEfHandlerIntegrationTests {
 
         Result<PedidoDto, DomainError> result = await _mediator!.Send(new CreatePedidoCommand(_userId, dto));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -211,7 +220,7 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PedidoDto, DomainError> result =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(999999, 1)));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -221,7 +230,7 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PedidoDto, DomainError> result =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, 1)));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -231,7 +240,7 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PedidoDto, DomainError> result =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, 10)));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -242,7 +251,7 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PedidoDto, DomainError> result =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, 5)));
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
 
         Producto? productoActualizado = await _dbContext!.FindAsync<Producto>(_productoId);
         productoActualizado!.Stock.Should().Be(stockInicial - 5);
@@ -256,7 +265,7 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PedidoDto, DomainError> result =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, stockInicial)));
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
 
         Producto? productoFinal = await _dbContext!.FindAsync<Producto>(_productoId);
         productoFinal!.Stock.Should().Be(0);
@@ -270,7 +279,7 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PedidoDto, DomainError> result =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, stockInicial + 1)));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
 
         Producto? productoFinal = await _dbContext!.FindAsync<Producto>(_productoId);
         productoFinal!.Stock.Should().Be(stockInicial);
@@ -282,7 +291,7 @@ public class PedidosEfHandlerIntegrationTests {
 
         Result<PedidoDto, DomainError> result = await _mediator!.Send(new CreatePedidoCommand(999999, dto));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -319,34 +328,46 @@ public class PedidosEfHandlerIntegrationTests {
     public async Task FindAllPagedAsync_ConPaginacion_RetornaPedidosPaginados() {
         Result<PagedResult<PedidoDto>, DomainError> result = await _mediator!.Send(new GetAllPedidosQuery(0, 10));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Page.Should().Be(1);
-        result.Value.PageSize.Should().Be(10);
-        result.Value.TotalCount.Should().BeGreaterThanOrEqualTo(0);
+        var pagina = result switch {
+            PagedResult<PedidoDto> valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pagina.Should().NotBeNull();
+        pagina.Page.Should().Be(1);
+        pagina.PageSize.Should().Be(10);
+        pagina.TotalCount.Should().BeGreaterThanOrEqualTo(0);
     }
 
     [Test]
     public async Task FindAllPagedAsync_SegundaPagina_RetornaPaginaCorrecta() {
         Result<PagedResult<PedidoDto>, DomainError> result = await _mediator!.Send(new GetAllPedidosQuery(1, 5));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Page.Should().Be(2);
+        var pagina = result switch {
+            PagedResult<PedidoDto> valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pagina.Should().NotBeNull();
+        pagina.Page.Should().Be(2);
     }
 
     [Test]
     public async Task UpdateAdminAsync_ConDireccion_ActualizaPedido() {
         Result<PedidoDto, DomainError> createResult =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, 1)));
-        createResult.IsSuccess.Should().BeTrue();
-        string pedidoId = createResult.Value.Id;
+        var pedidoCreado = createResult switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        string pedidoId = pedidoCreado.Id;
 
         var updateDto = new UpdatePedidoDto { DireccionEnvio = "Calle Nueva 123" };
         Result<PedidoDto, DomainError> result = await _mediator.Send(new UpdatePedidoAdminCommand(pedidoId, updateDto));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.DireccionEnvio.Should().Contain("Calle Nueva");
+        var pedidoActualizado = result switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pedidoActualizado.DireccionEnvio.Should().Contain("Calle Nueva");
     }
 
     [Test]
@@ -356,21 +377,27 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PedidoDto, DomainError> result =
             await _mediator!.Send(new UpdatePedidoAdminCommand("507f1f77bcf86cd799439011", updateDto));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
     public async Task UpdateEstadoAsync_EstadoValido_ActualizaEstado() {
         Result<PedidoDto, DomainError> createResult =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, 1)));
-        createResult.IsSuccess.Should().BeTrue();
-        string pedidoId = createResult.Value.Id;
+        var pedidoCreado = createResult switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        string pedidoId = pedidoCreado.Id;
 
         Result<PedidoDto, DomainError> result =
             await _mediator.Send(new UpdatePedidoEstadoCommand(pedidoId, PedidoEstado.ENVIADO));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Estado.Should().Be(PedidoEstado.ENVIADO);
+        var pedidoActualizado = result switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pedidoActualizado.Estado.Should().Be(PedidoEstado.ENVIADO);
     }
 
     [Test]
@@ -378,33 +405,39 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PedidoDto, DomainError> result = await _mediator!.Send(
             new UpdatePedidoEstadoCommand("507f1f77bcf86cd799439011", "ESTADO_INVALIDO"));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
     public async Task DeleteAdminAsync_PedidoExistente_MarcaComoEliminado() {
         Result<PedidoDto, DomainError> createResult =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, 1)));
-        createResult.IsSuccess.Should().BeTrue();
-        string pedidoId = createResult.Value.Id;
+        var pedidoCreado = createResult switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        string pedidoId = pedidoCreado.Id;
 
-        UnitResult<DomainError> result = await _mediator.Send(new DeletePedidoAdminCommand(pedidoId));
+        Result<bool, DomainError> result = await _mediator.Send(new DeletePedidoAdminCommand(pedidoId));
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
 
         // Nota: GetPedidoByIdQuery no filtra por IsDeleted (paridad con el origen),
         // el soft delete se hizo correctamente y el pedido sigue recuperable.
         Result<PedidoDto, DomainError> findResult = await _mediator.Send(new GetPedidoByIdQuery(pedidoId));
-        findResult.IsSuccess.Should().BeTrue();
-        findResult.Value.Should().NotBeNull();
+        var pedidoEncontrado = findResult switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pedidoEncontrado.Should().NotBeNull();
     }
 
     [Test]
     public async Task DeleteAdminAsync_PedidoNoExistente_RetornaNotFound() {
-        UnitResult<DomainError> result =
+        Result<bool, DomainError> result =
             await _mediator!.Send(new DeletePedidoAdminCommand("507f1f77bcf86cd799439011"));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -413,17 +446,23 @@ public class PedidosEfHandlerIntegrationTests {
 
         Result<IEnumerable<PedidoDto>, DomainError> result = await _mediator.Send(new GetMyPedidosQuery(_userId));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Should().HaveCountGreaterThan(0);
+        var pedidos = result switch {
+            IEnumerable<PedidoDto> valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pedidos.Should().NotBeNull();
+        pedidos.Should().HaveCountGreaterThan(0);
     }
 
     [Test]
     public async Task FindMyPedidosAsync_SinPedidos_RetornaListaVacia() {
         Result<IEnumerable<PedidoDto>, DomainError> result = await _mediator!.Send(new GetMyPedidosQuery(999999));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        var pedidos = result switch {
+            IEnumerable<PedidoDto> valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pedidos.Should().BeEmpty();
     }
 
     [Test]
@@ -431,24 +470,33 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PagedResult<PedidoDto>, DomainError> result =
             await _mediator!.Send(new GetMyPedidosPagedQuery(_userId, 0, 10));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Page.Should().Be(1);
-        result.Value.PageSize.Should().Be(10);
+        var pagina = result switch {
+            PagedResult<PedidoDto> valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pagina.Should().NotBeNull();
+        pagina.Page.Should().Be(1);
+        pagina.PageSize.Should().Be(10);
     }
 
     [Test]
     public async Task FindMyPedidoAsync_PedidoPropio_RetornaPedido() {
         Result<PedidoDto, DomainError> createResult =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, 1)));
-        createResult.IsSuccess.Should().BeTrue();
-        string pedidoId = createResult.Value.Id;
+        var pedidoCreado = createResult switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        string pedidoId = pedidoCreado.Id;
 
         Result<PedidoDto, DomainError> result = await _mediator.Send(new GetMyPedidoByIdQuery(pedidoId, _userId));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Id.Should().Be(pedidoId);
+        var pedido = result switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pedido.Should().NotBeNull();
+        pedido.Id.Should().Be(pedidoId);
     }
 
     [Test]
@@ -456,30 +504,39 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PedidoDto, DomainError> result =
             await _mediator!.Send(new GetMyPedidoByIdQuery("507f1f77bcf86cd799439011", 999999));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
     public async Task UpdateMyPedidoAsync_EstadoPendiente_ActualizaDireccion() {
         Result<PedidoDto, DomainError> createResult = await _mediator!.Send(new CreatePedidoCommand(
             _userId, NuevoPedidoDto(_productoId, 1, "Calle Original")));
-        createResult.IsSuccess.Should().BeTrue();
-        string pedidoId = createResult.Value.Id;
+        var pedidoCreado = createResult switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        string pedidoId = pedidoCreado.Id;
 
         var updateDto = new UpdatePedidoDto { DireccionEnvio = "Nueva Direccion 456" };
         Result<PedidoDto, DomainError> result =
             await _mediator.Send(new UpdateMyPedidoCommand(pedidoId, _userId, updateDto));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.DireccionEnvio.Should().Contain("Nueva Direccion");
+        var pedidoActualizado = result switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pedidoActualizado.DireccionEnvio.Should().Contain("Nueva Direccion");
     }
 
     [Test]
     public async Task UpdateMyPedidoAsync_EstadoNoPendiente_RetornaError() {
         Result<PedidoDto, DomainError> createResult =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, 1)));
-        createResult.IsSuccess.Should().BeTrue();
-        string pedidoId = createResult.Value.Id;
+        var pedidoCreado = createResult switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        string pedidoId = pedidoCreado.Id;
 
         await _mediator.Send(new UpdatePedidoEstadoCommand(pedidoId, PedidoEstado.ENVIADO));
 
@@ -487,40 +544,46 @@ public class PedidosEfHandlerIntegrationTests {
         Result<PedidoDto, DomainError> result =
             await _mediator.Send(new UpdateMyPedidoCommand(pedidoId, _userId, updateDto));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
     public async Task DeleteMyPedidoAsync_EstadoPendiente_MarcaEliminado() {
         Result<PedidoDto, DomainError> createResult =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, 1)));
-        createResult.IsSuccess.Should().BeTrue();
-        string pedidoId = createResult.Value.Id;
+        var pedidoCreado = createResult switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        string pedidoId = pedidoCreado.Id;
 
-        UnitResult<DomainError> result = await _mediator.Send(new DeleteMyPedidoCommand(pedidoId, _userId));
+        Result<bool, DomainError> result = await _mediator.Send(new DeleteMyPedidoCommand(pedidoId, _userId));
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
     public async Task DeleteMyPedidoAsync_EstadoNoPendiente_RetornaError() {
         Result<PedidoDto, DomainError> createResult =
             await _mediator!.Send(new CreatePedidoCommand(_userId, NuevoPedidoDto(_productoId, 1)));
-        createResult.IsSuccess.Should().BeTrue();
-        string pedidoId = createResult.Value.Id;
+        var pedidoCreado = createResult switch {
+            PedidoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        string pedidoId = pedidoCreado.Id;
 
         await _mediator.Send(new UpdatePedidoEstadoCommand(pedidoId, PedidoEstado.ENVIADO));
 
-        UnitResult<DomainError> result = await _mediator.Send(new DeleteMyPedidoCommand(pedidoId, _userId));
+        Result<bool, DomainError> result = await _mediator.Send(new DeleteMyPedidoCommand(pedidoId, _userId));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
     public async Task DeleteMyPedidoAsync_PedidoAjeno_RetornaError() {
-        UnitResult<DomainError> result =
+        Result<bool, DomainError> result =
             await _mediator!.Send(new DeleteMyPedidoCommand("507f1f77bcf86cd799439011", 999999));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

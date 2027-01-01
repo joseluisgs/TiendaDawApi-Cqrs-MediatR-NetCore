@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using FluentAssertions.Specialized;
 using Microsoft.Extensions.Logging;
@@ -33,27 +33,31 @@ public class GetHistorialPreciosQueryHandlerTests {
     public async Task Handle_SerieDisponible_DevuelveLaSerieDeLaFachada() {
         var serie = new List<HistorialPrecioDto> { new(DateTime.UtcNow, 1299.99m) };
         _service.Setup(s => s.GetHistorialPreciosAsync(1, null, null, 50))
-            .ReturnsAsync(Result.Success<IReadOnlyList<HistorialPrecioDto>, DomainError>(serie));
+            .ReturnsAsync(serie);
 
         Result<IReadOnlyList<HistorialPrecioDto>, DomainError> result = await _handler.Handle(
             new GetHistorialPreciosQuery(1, null, null, 50), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEquivalentTo(serie);
+        var serieObtenida = result switch {
+            IReadOnlyList<HistorialPrecioDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        serieObtenida.Should().BeEquivalentTo(serie);
     }
 
     [Test]
     public async Task Handle_ProductoNoExiste_PropagaElNotFoundDeLaFachada() {
         _service.Setup(s =>
                 s.GetHistorialPreciosAsync(999, It.IsAny<DateTime?>(), It.IsAny<DateTime?>(), It.IsAny<int>()))
-            .ReturnsAsync(Result.Failure<IReadOnlyList<HistorialPrecioDto>, DomainError>(
-                ProductoError.NotFound(999)));
+            .ReturnsAsync(
+                ProductoError.NotFound(999));
 
         Result<IReadOnlyList<HistorialPrecioDto>, DomainError> result = await _handler.Handle(
             new GetHistorialPreciosQuery(999, null, null, 50), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<NotFoundError>();
+        if (result is not DomainError error)
+            throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<NotFoundError>();
     }
 
     [Test]
@@ -77,7 +81,10 @@ public class GetHistorialPreciosQueryHandlerTests {
         AndWhichConstraint<GenericAsyncFunctionAssertions<Result<IReadOnlyList<HistorialPrecioDto>, DomainError>>,
             Result<IReadOnlyList<HistorialPrecioDto>, DomainError>> result = await act.Should().NotThrowAsync();
 
-        result.Which.IsSuccess.Should().BeTrue();
-        result.Which.Value.Should().BeEmpty();
+        var serieVacia = result.Which switch {
+            IReadOnlyList<HistorialPrecioDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        serieVacia.Should().BeEmpty();
     }
 }

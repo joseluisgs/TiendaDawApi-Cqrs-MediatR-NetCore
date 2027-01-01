@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentValidation;
 using FluentValidation.Results;
 using MediatR;
@@ -42,16 +42,16 @@ public class CreateProductoCommandHandler(
             var errors = validationResult.Errors
                 .GroupBy(e => e.PropertyName)
                 .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
-            return Result.Failure<ProductoDto, DomainError>(ProductoError.ValidacionConCampos(errors));
+            return ProductoError.ValidacionConCampos(errors);
         }
 
         Categoria? categoriaExists = await categoriaRepository.FindByIdAsync(request.Dto.CategoriaId);
         if (categoriaExists is null) {
-            return Result.Failure<ProductoDto, DomainError>(
+            return 
                 ProductoError.ValidacionConCampos(new Dictionary<string, string[]> {
                     { "CategoriaId", new[] { $"La categoría con ID {request.Dto.CategoriaId} no fue encontrada" } }
                 })
-            );
+            ;
         }
 
         Producto saved = await productoRepository.SaveAsync(request.Dto.ToEntity());
@@ -70,6 +70,6 @@ public class CreateProductoCommandHandler(
 
         Log.Information("✅ Notificación publicada y caché invalidada para producto ID: {ProductoId}", dto.Id);
 
-        return Result.Success<ProductoDto, DomainError>(dto);
+        return dto;
     }
 }

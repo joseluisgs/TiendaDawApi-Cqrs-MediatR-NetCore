@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using TiendaApi.Api.Errors;
 using TiendaApi.Api.Models;
 using TiendaApi.Api.Models.Read;
@@ -27,18 +27,28 @@ public class ProductoReportTask(
     /// <summary>
     ///     Ejecuta el reporte de productos nuevos.
     /// </summary>
-    /// <returns>UnitResult con error en caso de fallo.</returns>
-    public async Task<UnitResult<DomainError>> ExecuteAsync() {
+    /// <returns>true (éxito) o error de dominio.</returns>
+    public async Task<Result<bool, DomainError>> ExecuteAsync() {
         logger.LogInformation("Ejecutando reporte de productos - Modo: {Modo}",
             _isDevelopment ? "DESARROLLO" : "PRODUCCION");
 
         if (_isDevelopment) {
             logger.LogInformation("Servicio de Background esta funcionando - Modo desarrollo");
-            return UnitResult.Success<DomainError>();
+            return true;
         }
 
-        return await GetRecentlyCreatedProductsAsync()
-            .Bind(products => SendEmailsToActiveUsersAsync(products));
+        Result<IEnumerable<ProductoRead>, DomainError> productosRecientes =
+            await GetRecentlyCreatedProductsAsync();
+        if (productosRecientes is DomainError error) {
+            return error;
+        }
+
+        if (productosRecientes is not IEnumerable<ProductoRead> productosNuevos) {
+            throw new InvalidOperationException(
+                "Se esperaba éxito al obtener los productos recientes");
+        }
+
+        return await SendEmailsToActiveUsersAsync(productosNuevos);
     }
 
     /// <summary>
@@ -50,16 +60,16 @@ public class ProductoReportTask(
         IReadOnlyList<ProductoRead> productos = await productoService.GetRecentlyCreatedAsync(_days);
 
         logger.LogInformation("Encontrados {Cantidad} productos nuevos", productos.Count);
-        return Result.Success<IEnumerable<ProductoRead>, DomainError>(productos);
+        return productos;
     }
 
     /// <summary>
     ///     Envía emails a todos los usuarios activos con los productos nuevos.
     /// </summary>
-    private async Task<UnitResult<DomainError>> SendEmailsToActiveUsersAsync(IEnumerable<ProductoRead> productos) {
+    private async Task<Result<bool, DomainError>> SendEmailsToActiveUsersAsync(IEnumerable<ProductoRead> productos) {
         if (!productos.Any()) {
             logger.LogInformation("No hay productos nuevos para reportar");
-            return UnitResult.Success<DomainError>();
+            return true;
         }
 
         logger.LogInformation("Enviando emails a usuarios activos con {Cantidad} productos", productos.Count());
@@ -68,7 +78,7 @@ public class ProductoReportTask(
 
         if (!usuarios.Any()) {
             logger.LogInformation("No hay usuarios activos para enviar reportes");
-            return UnitResult.Success<DomainError>();
+            return true;
         }
 
         foreach (User user in usuarios) {
@@ -84,7 +94,7 @@ public class ProductoReportTask(
         }
 
         logger.LogInformation("Emails encolados para {Cantidad} usuarios", usuarios.Count());
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 
     /// <summary>

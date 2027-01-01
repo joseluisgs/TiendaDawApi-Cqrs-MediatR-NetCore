@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Moq;
@@ -44,7 +44,7 @@ public class ProductoMutationTests {
             .Setup(m => m.Send(It.IsAny<CreateProductoCommand>(), It.IsAny<CancellationToken>()))
             .Callback<IRequest<Result<ProductoDto, DomainError>>, CancellationToken>((req, _) =>
                 dtoEnviado = ((CreateProductoCommand)req).Dto)
-            .ReturnsAsync(Result.Success<ProductoDto, DomainError>(NuevoProducto()));
+            .ReturnsAsync(NuevoProducto());
 
         var input = new CreateProductoInput {
             Nombre = "Nuevo Producto",
@@ -65,7 +65,7 @@ public class ProductoMutationTests {
     public async Task CreateProducto_ConErrorValidacion_LanzaExcepcion() {
         _mediatorMock
             .Setup(m => m.Send(It.IsAny<CreateProductoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<ProductoDto, DomainError>(new BusinessRuleError("Error")));
+            .ReturnsAsync(new BusinessRuleError("Error"));
 
         var input = new CreateProductoInput { Nombre = "", Precio = -100m, Stock = 0, CategoriaId = 1 };
 
@@ -85,7 +85,7 @@ public class ProductoMutationTests {
             .Setup(m => m.Send(It.IsAny<UpdateProductoPartialCommand>(), It.IsAny<CancellationToken>()))
             .Callback<IRequest<Result<ProductoDto, DomainError>>, CancellationToken>((req, _) =>
                 comandoRecibido = (UpdateProductoPartialCommand)req)
-            .ReturnsAsync(Result.Success<ProductoDto, DomainError>(NuevoProducto(nombre: "Nuevo Nombre")));
+            .ReturnsAsync(NuevoProducto(nombre: "Nuevo Nombre"));
 
         var input = new UpdateProductoInput { Nombre = "Nuevo Nombre", CategoriaId = 2 };
 
@@ -110,8 +110,8 @@ public class ProductoMutationTests {
 
         _mediatorMock
             .Setup(m => m.Send(It.IsAny<UpdateProductoPartialCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<ProductoDto, DomainError>(
-                ProductoError.NotFound(productoId)));
+            .ReturnsAsync(
+                ProductoError.NotFound(productoId));
 
         var input = new UpdateProductoInput { Nombre = "Nuevo Nombre" };
 
@@ -124,7 +124,7 @@ public class ProductoMutationTests {
     public async Task DeleteProducto_ConProductoExistente_RetornaTrue() {
         _mediatorMock
             .Setup(m => m.Send(It.IsAny<DeleteProductoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(UnitResult.Success<DomainError>());
+            .ReturnsAsync(true);
 
         bool result = await _mutation.DeleteProducto(1, _mediatorMock.Object);
 
@@ -135,7 +135,7 @@ public class ProductoMutationTests {
     public async Task DeleteProducto_ConProductoNoExistente_LanzaExcepcion() {
         _mediatorMock
             .Setup(m => m.Send(It.IsAny<DeleteProductoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(UnitResult.Failure<DomainError>(new NotFoundError("No encontrado")));
+            .ReturnsAsync(new NotFoundError("No encontrado"));
 
         Func<Task<bool>> act = () => _mutation.DeleteProducto(999, _mediatorMock.Object);
 

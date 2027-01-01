@@ -49,24 +49,27 @@ public class ProductosController(
         
         var resultado = await _productoService.GetAllAsync();
         
-        return resultado.Match(
-            productos => Ok(productos),
-            error => StatusCode(GetStatusCode(error), new { error.Message })
-        );
-    }
-    
-    private static int GetStatusCode(DomainError error)
-    {
-        return error.Type switch
+        // Brazo de valor primero: si no es la lista, el único miembro
+        // restante del union es el error de dominio (DomainError es closed)
+        return resultado switch
         {
-            ErrorType.NotFound => 404,
-            ErrorType.Validation => 400,
-            ErrorType.Unauthorized => 401,
-            ErrorType.Forbidden => 403,
-            ErrorType.Conflict => 409,
-            _ => 500
+            List<ProductoDto> productos => Ok(productos),
+            DomainError error => StatusCode(GetStatusCode(error), new { error.Message })
         };
     }
+    
+    // DomainError es closed: el switch va SIN rama `_` y cubre las 7 hojas
+    // (CS8509 obliga a repasar este mapeo si aparece una hoja nueva)
+    private static int GetStatusCode(DomainError error) => error switch
+    {
+        NotFoundError => 404,
+        ValidationError => 400,
+        UnauthorizedError => 401,
+        ForbiddenError => 403,
+        ConflictError => 409,
+        BusinessRuleError => 422,
+        InternalError => 500
+    };
 }
 ```
 
@@ -299,30 +302,43 @@ public class ProductosController : ControllerBase
     public async Task<IActionResult> GetById(long id)
     {
         var resultado = await _service.GetByIdAsync(id);
-        return resultado.Match(
-            producto => Ok(producto),             // 200 OK
-            error => error.Type switch
+        return resultado switch
+        {
+            ProductoDto producto => Ok(producto),                     // 200 OK
+            DomainError error => error switch
             {
-                ErrorType.NotFound => NotFound(new { error.Message }),  // 404
-                _ => BadRequest(new { error.Message })                  // 400
-            });
+                NotFoundError => NotFound(new { error.Message }),    // 404
+                ValidationError => BadRequest(new { error.Message }), // 400
+                UnauthorizedError => Unauthorized(new { error.Message }), // 401
+                ForbiddenError => StatusCode(403, new { error.Message }), // 403
+                ConflictError => Conflict(new { error.Message }),    // 409
+                BusinessRuleError => UnprocessableEntity(new { error.Message }), // 422
+                InternalError => StatusCode(500, new { error.Message }) // 500
+            }
+        };
     }
     
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] ProductoCreateDto dto)
     {
         var resultado = await _service.CreateAsync(dto);
-        return resultado.Match(
-            producto => CreatedAtAction(          // 201 Created
+        return resultado switch
+        {
+            ProductoDto producto => CreatedAtAction(          // 201 Created
                 nameof(GetById),
                 new { id = producto.Id },
                 producto),
-            error => error.Type switch
+            DomainError error => error switch
             {
-                ErrorType.Validation => BadRequest(new { error.Message }),  // 400
-                ErrorType.Conflict => Conflict(new { error.Message }),       // 409
-                _ => StatusCode(500, new { error.Message })                  // 500
-            });
+                NotFoundError => NotFound(new { error.Message }),    // 404
+                ValidationError => BadRequest(new { error.Message }), // 400
+                UnauthorizedError => Unauthorized(new { error.Message }), // 401
+                ForbiddenError => StatusCode(403, new { error.Message }), // 403
+                ConflictError => Conflict(new { error.Message }),    // 409
+                BusinessRuleError => UnprocessableEntity(new { error.Message }), // 422
+                InternalError => StatusCode(500, new { error.Message }) // 500
+            }
+        };
     }
     
     [HttpDelete("{id:long}")]
@@ -330,7 +346,7 @@ public class ProductosController : ControllerBase
     {
         var resultado = await _service.DeleteAsync(id);
         
-        if (resultado.IsSuccess)
+        if (resultado is not DomainError)
             return NoContent();                   // 204 No Content
         
         return NotFound();                        // 404
@@ -549,7 +565,7 @@ public async Task<IActionResult> Create([FromBody] ProductoCreateDto dto)
 
 ## 4.5. IActionResult vs ActionResult<T> vs Typed Results
 
-ASP.NET Core ofrece varias formas de devolver respuestas desde los controladores. IActionResult es el tipo base más flexible, ActionResult<T> combina flexibilidad con tipado fuerte, y Typed Results (introducido en .NET 7) ofrece la sintaxis más concisa para respuestas tipadas.
+ASP.NET Core ofrece varias formas de devolver respuestas desde los controladores. IActionResult es el tipo base más flexible, `ActionResult<T>` combina flexibilidad con tipado fuerte, y Typed Results (introducido en .NET 7) ofrece la sintaxis más concisa para respuestas tipadas.
 
 ### IActionResult (el tradicional)
 
@@ -570,7 +586,7 @@ public async Task<IActionResult> GetById(long id)
 
 ### ActionResult<T> (lo que usa este proyecto)
 
-ActionResult<T> combina IActionResult con un tipo específico, permitiéndote devolver tanto resultados tipados como errores. Es ideal cuando la respuesta exitosa siempre tiene el mismo tipo. **Este proyecto usa `ActionResult<T>` en todos los controladores** — antes usaba `IActionResult`, se refactorizó para dar type safety en Swagger y en el código.
+`ActionResult<T>` combina IActionResult con un tipo específico, permitiéndote devolver tanto resultados tipados como errores. Es ideal cuando la respuesta exitosa siempre tiene el mismo tipo. **Este proyecto usa `ActionResult<T>` en todos los controladores** — antes usaba `IActionResult`, se refactorizó para dar type safety en Swagger y en el código.
 
 ```csharp
 [HttpGet("{id:long}")]
@@ -578,32 +594,36 @@ public async Task<ActionResult<ProductoDto>> GetById(long id)
 {
     var resultado = await mediator.Send(new GetProductoByIdQuery(id));
     
-    return resultado.Match(
-        producto => producto,                              // T → ActionResult<T> (conversión implícita)
-        error => error.ToHttpResult<ProductoDto>()          // ActionResult<T> desde la extensión
-    );
+    // Brazo de valor primero: T → ActionResult<T> (conversión implícita)
+    return resultado switch
+    {
+        ProductoDto producto => producto,
+        DomainError error => error.ToHttpResult<ProductoDto>()  // ActionResult<T> desde la extensión
+    };
 }
 
 [HttpGet]
 public async Task<ActionResult<PagedResult<ProductoDto>>> GetAll(/* filtros */)
 {
     var resultado = await mediator.Send(new GetAllProductosQuery(filter));
-    return resultado.Match(
-        onSuccess: productos =>
-        {
-            // ... headers Link ...
-            return (ActionResult<PagedResult<ProductoDto>>)productos;  // cast explícito en Match con lambda block
-        },
-        onFailure: error => error.ToHttpResult<PagedResult<ProductoDto>>()
-    );
+    
+    // Las armas de un switch expresión solo admiten expresiones: como la rama
+    // de éxito necesita varias sentencias, se comprueba antes el union con `is not`
+    if (resultado is not PagedResult<ProductoDto> productos)
+        return resultado is DomainError error
+            ? error.ToHttpResult<PagedResult<ProductoDto>>()
+            : StatusCode(StatusCodes.Status500InternalServerError);
+
+    // ... headers Link ...
+    return productos;  // PagedResult<T> → ActionResult<T> (conversión implícita)
 }
 ```
 
-> 🎓 **Por qué el cast en Match:** cuando `Match` usa una lambda con bloque `{ }`, el compilador no puede inferir el tipo de retorno si las dos ramas devuelven tipos distintos (`T` y `ActionResult<T>`). El cast explícito `(ActionResult<T>)` resuelve la inferencia. En lambdas expresión (sin `{ }`), la conversión implícita funciona sin cast.
+> 🎓 **Por qué el `if` en lugar de un `switch`:** las armas de un `switch` expresión solo admiten expresiones, no sentencias, por lo que no pueden contener un bloque `{ }` con `return`. Cuando la rama de éxito necesita ejecutar varias instrucciones (añadir headers, asignar status codes…), se comprueba primero `resultado is not T valor` y se devuelve el error con `resultado is DomainError error`. En las ramas de una sola expresión, la conversión implícita de `T` a `ActionResult<T>` funciona sin cast.
 
 ### Typed Results (más conciso, .NET 7+)
 
-Los Typed Results proporcionan métodos de extensión strongly-typed como Ok<T>(value), NotFound<T>(value), etc. Esto hace el código más limpio y permite inferencia de tipos.
+Los Typed Results proporcionan métodos de extensión strongly-typed como `Ok<T>(value)`, `NotFound<T>(value)`, etc. Esto hace el código más limpio y permite inferencia de tipos.
 
 ```csharp
 [ApiController]
@@ -616,9 +636,11 @@ public class ProductosController : ControllerBase
     {
         var resultado = await _service.GetByIdAsync(id);
         
-        return resultado.Match(
-            producto => Ok(producto),
-            error => NotFound(new { error.Message }));
+        return resultado switch
+        {
+            ProductoDto producto => Ok(producto),
+            DomainError error => NotFound(new { error.Message })
+        };
     }
     
     [HttpGet]
@@ -633,12 +655,14 @@ public class ProductosController : ControllerBase
     {
         var resultado = await _service.CreateAsync(dto);
         
-        return resultado.Match(
-            producto => CreatedAtAction(
+        return resultado switch
+        {
+            ProductoDto producto => CreatedAtAction(
                 nameof(GetById),
                 new { id = producto.Id },
                 producto),
-            error => BadRequest(new { error.Message }));
+            DomainError error => BadRequest(new { error.Message })
+        };
     }
 }
 ```
@@ -672,7 +696,7 @@ flowchart LR
 
 ### Cuándo usar cada uno
 
-Usa IActionResult cuando trabajes con código legacy o cuando necesites máxima flexibilidad para devolver tipos muy diferentes. Usa ActionResult<T> cuando quieras tipado fuerte pero flexibilidad para devolver errores — **es lo que usa este proyecto en todos sus controladores**. Usa Typed Results cuando puedas, porque es la sintaxis más limpia y moderna.
+Usa IActionResult cuando trabajes con código legacy o cuando necesites máxima flexibilidad para devolver tipos muy diferentes. Usa `ActionResult<T>` cuando quieras tipado fuerte pero flexibilidad para devolver errores — **es lo que usa este proyecto en todos sus controladores**. Usa Typed Results cuando puedas, porque es la sintaxis más limpia y moderna.
 
 ---
 
@@ -759,7 +783,7 @@ public class ProductosController : ControllerBase
     public async Task<ActionResult> DeleteWithPermission(long id)
     {
         if (!User.HasPermission("Producto.Delete"))
-            return StatusCode(#4, new { error = "No tienes permiso para eliminar" });
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = "No tienes permiso para eliminar" });
             
         await _service.DeleteAsync(id);
         return NoContent();
@@ -771,14 +795,20 @@ public class ProductosController : ControllerBase
     {
         var resultado = await _service.CreateAsync(dto);
         
-        return resultado.Match(
-            producto => CreatedAtAction(nameof(GetById), new { id = producto.Id }, producto),
-            error => error.Type switch
+        return resultado switch
+        {
+            ProductoDto producto => CreatedAtAction(nameof(GetById), new { id = producto.Id }, producto),
+            DomainError error => error switch
             {
-                ErrorType.BusinessRule => UnprocessableEntity(new { error.Message }),
-                ErrorType.Conflict => Conflict(new { error.Message }),
-                _ => BadRequest(new { error.Message })
-            });
+                BusinessRuleError => UnprocessableEntity(new { error.Message }), // 422
+                ConflictError => Conflict(new { error.Message }),                // 409
+                ValidationError => BadRequest(new { error.Message }),             // 400
+                NotFoundError => NotFound(new { error.Message }),                 // 404
+                UnauthorizedError => Unauthorized(new { error.Message }),          // 401
+                ForbiddenError => StatusCode(403, new { error.Message }),          // 403
+                InternalError => StatusCode(500, new { error.Message })            // 500
+            }
+        };
     }
 }
 ```
@@ -915,28 +945,28 @@ public async Task<IActionResult> Procesar([FromBody] ProcesoDto dto)
 {
     var resultado = await _service.ProcesarAsync(dto);
     
-    return resultado.Match(
-        completado =>
-        {
-            Response.StatusCode = 202;  // Accepted
-            return new JsonResult(new { message = "Procesamiento iniciado", id = completado.Id });
-        },
-        error => StatusCode(GetHttpStatusCode(error), new { error.Message }));
+    // Brazo de valor primero: si no es el resultado aceptado, solo puede
+    // quedar el error de dominio (DomainError es closed)
+    if (resultado is not ProcesoAceptadoDto completado)
+        return resultado is DomainError error
+            ? StatusCode(GetHttpStatusCode(error), new { error.Message })
+            : StatusCode(StatusCodes.Status500InternalServerError, new { message = "Error interno" });
+
+    Response.StatusCode = 202;  // Accepted
+    return new JsonResult(new { message = "Procesamiento iniciado", id = completado.Id });
 }
 
-private static int GetHttpStatusCode(DomainError error)
+// DomainError es closed: SIN rama `_`, las 7 hojas cubiertas (CS8509)
+private static int GetHttpStatusCode(DomainError error) => error switch
 {
-    return error.Type switch
-    {
-        ErrorType.Validation => 400,
-        ErrorType.NotFound => 404,
-        ErrorType.Unauthorized => 401,
-        ErrorType.Forbidden => 403,
-        ErrorType.Conflict => 409,
-        ErrorType.BusinessRule => 422,
-        _ => 500
-    };
-}
+    ValidationError => 400,
+    NotFoundError => 404,
+    UnauthorizedError => 401,
+    ForbiddenError => 403,
+    ConflictError => 409,
+    BusinessRuleError => 422,
+    InternalError => 500
+};
 ```
 
 ### Content Negotiation
@@ -1091,7 +1121,7 @@ A lo largo de este documento hemos explorado cómo crear controladores REST efec
 
 ### Puntos clave del módulo
 
-Los controladores deben ser delgados, delegando toda la lógica de negocio a los servicios. El routing por atributos hace el código auto-documentado. Usa el verbo HTTP correcto para cada operación. El model binding convierte automáticamente JSON a objetos. ActionResult<T> y Typed Results proporcionan sintaxis concisa. Los filtros permiten lógica transversal reusable.
+Los controladores deben ser delgados, delegando toda la lógica de negocio a los servicios. El routing por atributos hace el código auto-documentado. Usa el verbo HTTP correcto para cada operación. El model binding convierte automáticamente JSON a objetos. `ActionResult<T>` y Typed Results proporcionan sintaxis concisa. Los filtros permiten lógica transversal reusable.
 
 ### Buenas prácticas
 
@@ -1208,17 +1238,18 @@ public class ProductosController(IMediator mediator) : ControllerBase
         // Enviar al mediator (no sabe qué handler lo procesa)
         var resultado = await mediator.Send(new GetAllProductosQuery(filter));
         
-        // Usar Match para convertir Result a ActionResult<T>
-        return resultado.Match(
-            onSuccess: productos =>
-            {
-                var linkHeader = PaginationLinksHelper.CreateLinkHeader(productos, Request, sortBy, direction);
-                if (!string.IsNullOrEmpty(linkHeader))
-                    Response.Headers.Append("Link", linkHeader);
-                return (ActionResult<PagedResult<ProductoDto>>)productos;
-            },
-            onFailure: error => error.ToHttpResult<PagedResult<ProductoDto>>()
-        );
+        // Convertir el union Result<T, E> a ActionResult<T>: brazo de valor
+        // primero con `is not` porque la rama de éxito necesita sentencias
+        if (resultado is not PagedResult<ProductoDto> productos)
+            return resultado is DomainError error
+                ? error.ToHttpResult<PagedResult<ProductoDto>>()
+                : StatusCode(StatusCodes.Status500InternalServerError);
+
+        var linkHeader = PaginationLinksHelper.CreateLinkHeader(productos, Request, sortBy, direction);
+        if (!string.IsNullOrEmpty(linkHeader))
+            Response.Headers.Append("Link", linkHeader);
+
+        return productos;
     }
 
     /// <summary>Obtiene un producto por su ID.</summary>
@@ -1229,10 +1260,11 @@ public class ProductosController(IMediator mediator) : ControllerBase
     public async Task<ActionResult<ProductoDto>> GetById(long id)
     {
         var resultado = await mediator.Send(new GetProductoByIdQuery(id));
-        return resultado.Match(
-            onSuccess: producto => producto,
-            onFailure: error => error.ToHttpResult<ProductoDto>()
-        );
+        return resultado switch
+        {
+            ProductoDto producto => producto,
+            DomainError error => error.ToHttpResult<ProductoDto>()
+        };
     }
 
     /// <summary>Crea un nuevo producto.</summary>
@@ -1244,13 +1276,14 @@ public class ProductosController(IMediator mediator) : ControllerBase
     public async Task<ActionResult<ProductoDto>> Create([FromBody] ProductoRequestDto dto)
     {
         var resultado = await mediator.Send(new CreateProductoCommand(dto));
-        return resultado.Match(
-            onSuccess: producto => CreatedAtAction(
+        return resultado switch
+        {
+            ProductoDto producto => CreatedAtAction(
                 nameof(GetById),
                 new { id = producto.Id },
                 producto),
-            onFailure: error => error.ToHttpResult<ProductoDto>()
-        );
+            DomainError error => error.ToHttpResult<ProductoDto>()
+        };
     }
 }
 ```
@@ -1264,7 +1297,7 @@ flowchart TB
     subgraph "Responsabilidades del controlador moderno"
         A["1. Recibir petición HTTP\n(Model Binding)"]
         B["2. Enviar al MediatR\n(Sin conocer handlers)"]
-        C["3. Convertir Result a IActionResult\n(Match pattern)"]
+        C["3. Convertir el union Result a IActionResult\n(switch sobre sus miembros)"]
         D["4. Retornar respuesta HTTP\n(Status codes)"]
     end
     
@@ -1298,10 +1331,11 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
     public async Task<ActionResult<IEnumerable<PedidoDto>>> GetAllPedidos()
     {
         var resultado = await mediator.Send(new GetAllPedidosListQuery());
-        return resultado.Match(
-            onSuccess: pedidos => Ok(pedidos),
-            onFailure: error => (ActionResult<IEnumerable<PedidoDto>>)new ObjectResult(new { message = error.Message }) { StatusCode = StatusCodes.Status500InternalServerError }
-        );
+        return resultado switch
+        {
+            IEnumerable<PedidoDto> pedidos => Ok(pedidos),
+            DomainError error => (ActionResult<IEnumerable<PedidoDto>>)new ObjectResult(new { message = error.Message }) { StatusCode = StatusCodes.Status500InternalServerError }
+        };
     }
 
     /// <summary>Crea un nuevo pedido para el usuario actual.</summary>
@@ -1321,13 +1355,14 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
         // Enviar comando (sin saber qué handler lo procesa)
         var resultado = await mediator.Send(new CreatePedidoCommand(userId, dto));
 
-        if (resultado.IsSuccess)
-        {
-            var pedido = resultado.Value;
-            return CreatedAtAction(nameof(GetMyPedidoById), new { id = pedido.Id }, pedido);
-        }
+        // Brazo de valor primero: si no es el PedidoDto, el único miembro
+        // restante del union es el error de dominio
+        if (resultado is not PedidoDto pedido)
+            return resultado is DomainError error
+                ? error.ToHttpResult<PedidoDto>()
+                : StatusCode(StatusCodes.Status500InternalServerError);
 
-        return resultado.Error.ToHttpResult<PedidoDto>();
+        return CreatedAtAction(nameof(GetMyPedidoById), new { id = pedido.Id }, pedido);
     }
 }
 ```
@@ -1359,7 +1394,7 @@ public async Task Create_ValidData_ReturnsCreated()
         .Setup(m => m.Send(
             It.IsAny<CreateProductoCommand>(),
             It.IsAny<CancellationToken>()))
-        .ReturnsAsync(Result.Success<ProductoDto, DomainError>(expectedProduct));
+        .ReturnsAsync(expectedProduct);   // la rama de valor: el union acepta su miembro T directamente
     
     var dto = new ProductoRequestDto { Nombre = "Test", Precio = 100 };
     

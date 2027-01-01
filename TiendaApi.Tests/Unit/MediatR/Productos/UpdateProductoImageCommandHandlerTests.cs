@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Http;
@@ -24,7 +24,7 @@ public class UpdateProductoImageCommandHandlerTests {
 
         repository.Setup(r => r.FindByIdAsync(1)).ReturnsAsync(new Producto { Id = 1, Imagen = "" });
         storageService.Setup(s => s.SaveFileAsync(It.IsAny<IFormFile>(), "productos"))
-            .ReturnsAsync(Result.Success<string, DomainError>("new-image.jpg"));
+            .ReturnsAsync("new-image.jpg");
         repository.Setup(r => r.UpdateAsync(It.IsAny<Producto>())).ReturnsAsync((Producto p) => p);
 
         var mockFile = new Mock<IFormFile>();
@@ -35,7 +35,7 @@ public class UpdateProductoImageCommandHandlerTests {
         Result<ProductoDto, DomainError> result =
             await handler.Handle(new UpdateProductoImageCommand(1, mockFile.Object), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -55,6 +55,6 @@ public class UpdateProductoImageCommandHandlerTests {
         Result<ProductoDto, DomainError> result =
             await handler.Handle(new UpdateProductoImageCommand(999, mockFile.Object), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

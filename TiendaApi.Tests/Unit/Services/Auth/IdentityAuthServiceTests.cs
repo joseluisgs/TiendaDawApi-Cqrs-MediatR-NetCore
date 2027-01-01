@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -71,19 +71,22 @@ public class IdentityAuthServiceTests {
     public async Task SignUpAsync_ConDatosValidos_DebeRetornarExito() {
         Result<AuthResponseDto, DomainError> result = await _authService.SignUpAsync(NewRegisterDto());
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Token.Should().Be("test-jwt-token");
-        result.Value.User.Username.Should().Be("newuser");
-        result.Value.User.Email.Should().Be("newuser@test.com");
-        result.Value.User.Role.Should().Be(UserRoles.USER);
+        var respuesta = result switch {
+            AuthResponseDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        respuesta.Token.Should().Be("test-jwt-token");
+        respuesta.User.Username.Should().Be("newuser");
+        respuesta.User.Email.Should().Be("newuser@test.com");
+        respuesta.User.Role.Should().Be(UserRoles.USER);
     }
 
     [Test]
     public async Task SignUpAsync_ConDatosValidos_DebeGuardarHashPbkdf2NoBcrypt() {
         Result<AuthResponseDto, DomainError> result = await _authService.SignUpAsync(NewRegisterDto());
 
-        result.IsSuccess.Should().BeTrue(result.IsFailure
-            ? $"el signup falló: {result.Error.Message}"
+        (result is DomainError).Should().BeFalse(result is DomainError error
+            ? $"el signup falló: {error.Message}"
             : "no debería fallar");
 
         TiendaDbContext context = _provider.GetRequiredService<TiendaDbContext>();
@@ -102,8 +105,8 @@ public class IdentityAuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignUpAsync(NewRegisterDto());
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<ConflictError>();
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<ConflictError>();
     }
 
     [Test]
@@ -111,8 +114,8 @@ public class IdentityAuthServiceTests {
         // "12345" incumple la política de Identity (sin mayúscula, sin dígito especial...)
         Result<AuthResponseDto, DomainError> result = await _authService.SignUpAsync(NewRegisterDto(password: "12345"));
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<BusinessRuleError>();
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<BusinessRuleError>();
     }
 
     [Test]
@@ -124,9 +127,12 @@ public class IdentityAuthServiceTests {
             Password = "Password123!"
         });
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Token.Should().Be("test-jwt-token");
-        result.Value.User.Username.Should().Be("newuser");
+        var respuesta = result switch {
+            AuthResponseDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        respuesta.Token.Should().Be("test-jwt-token");
+        respuesta.User.Username.Should().Be("newuser");
     }
 
     [Test]
@@ -139,8 +145,11 @@ public class IdentityAuthServiceTests {
             Password = "Password123!"
         });
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.User.Username.Should().Be("newuser");
+        var respuesta = result switch {
+            AuthResponseDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        respuesta.User.Username.Should().Be("newuser");
     }
 
     [Test]
@@ -150,8 +159,8 @@ public class IdentityAuthServiceTests {
             Password = "Password123!"
         });
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<UnauthorizedError>();
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<UnauthorizedError>();
     }
 
     [Test]
@@ -163,8 +172,8 @@ public class IdentityAuthServiceTests {
             Password = "WrongPassword123!"
         });
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<UnauthorizedError>();
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<UnauthorizedError>();
     }
 
     [Test]
@@ -179,10 +188,13 @@ public class IdentityAuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.LoginExternalAsync(info);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Token.Should().Be("test-jwt-token");
-        result.Value.User.Email.Should().Be("nuevo@test.com");
-        result.Value.User.Username.Should().Be("nuevo@test.com", "sin username propio, se usa el email");
+        var respuesta = result switch {
+            AuthResponseDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        respuesta.Token.Should().Be("test-jwt-token");
+        respuesta.User.Email.Should().Be("nuevo@test.com");
+        respuesta.User.Username.Should().Be("nuevo@test.com", "sin username propio, se usa el email");
 
         TiendaDbContext context = _provider.GetRequiredService<TiendaDbContext>();
         User user = context.Users.Single(u => u.Email == "nuevo@test.com");
@@ -202,7 +214,7 @@ public class IdentityAuthServiceTests {
         await _authService.LoginExternalAsync(info);
         Result<AuthResponseDto, DomainError> result = await _authService.LoginExternalAsync(info);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
 
         TiendaDbContext context = _provider.GetRequiredService<TiendaDbContext>();
         context.Users.Count(u => u.Email == "existente@test.com").Should().Be(1,
@@ -233,9 +245,9 @@ public class IdentityAuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.LoginExternalAsync(info);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<BusinessRuleError>();
-        result.Error.Message.Should().Contain("email");
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<BusinessRuleError>();
+        error.Message.Should().Contain("email");
     }
 
     [Test]
@@ -249,7 +261,7 @@ public class IdentityAuthServiceTests {
             Password = "cualquiera123!"
         });
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<UnauthorizedError>();
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<UnauthorizedError>();
     }
 }

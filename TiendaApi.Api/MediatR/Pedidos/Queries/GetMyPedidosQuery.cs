@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Dtos.Pedidos;
 using TiendaApi.Api.Errors;
@@ -23,6 +23,6 @@ public class GetMyPedidosQueryHandler(IPedidosRepository repository)
     public async Task<Result<IEnumerable<PedidoDto>, DomainError>> Handle(
         GetMyPedidosQuery request, CancellationToken cancellationToken) {
         IEnumerable<Pedido> pedidos = await repository.FindByUserIdAsync(request.UserId);
-        return Result.Success<IEnumerable<PedidoDto>, DomainError>(pedidos.ToDtoList());
+        return pedidos.ToDtoList();
     }
 }

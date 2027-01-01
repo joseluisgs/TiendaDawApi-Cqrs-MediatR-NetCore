@@ -2,14 +2,14 @@
 
 ![banner](./banner.png)
 
-[![.NET](https://img.shields.io/badge/.NET-10-blue)](https://dotnet.microsoft.com/)
-[![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-10-blue)](https://dotnet.microsoft.com/en-us/apps/aspnet)
-[![C#](https://img.shields.io/badge/C%23-14-blue)](https://docs.microsoft.com/en-us/dotnet/csharp/)
-[![EF Core](https://img.shields.io/badge/EF%20Core-10-blue)](https://docs.microsoft.com/en-us/ef/core/)
+[![.NET](https://img.shields.io/badge/.NET-11-blue)](https://dotnet.microsoft.com/)
+[![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-11-blue)](https://dotnet.microsoft.com/en-us/apps/aspnet)
+[![C#](https://img.shields.io/badge/C%23-15-blue)](https://docs.microsoft.com/en-us/dotnet/csharp/)
+[![EF Core](https://img.shields.io/badge/EF%20Core-11-blue)](https://docs.microsoft.com/en-us/ef/core/)
 [![OAuth2](https://img.shields.io/badge/OAuth%202.0-Google%20%7C%20GitHub%20%7C%20Microsoft-blue)](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/social/)
 
 
-**Ejemplo educativo de uso de APIs para el desarrollo de servicios backend en .NET 10 ASP.NET Core y C# 14, implementando arquitectura CQRS con MediatR.**
+**Ejemplo educativo de uso de APIs para el desarrollo de servicios backend en .NET 11 ASP.NET Core y C# 15, implementando arquitectura CQRS con MediatR.**
 
 Una API de comercio electrónico con arquitectura profesional, múltiples bases de datos, patrón CQRS con MediatR, cacheo con Redis, GraphQL, WebSockets para notificaciones en tiempo real y versionado de API.
 
@@ -17,7 +17,7 @@ Este proyecto es una versión avanzada del proyecto origen: [TiendaDawApi-NetCor
 
 ## 🎯 Descripción
 
-TiendaDawApi es una serie de servicios backend desarrollados con .NET 10 ASP.NET Core y C# 14 que implementa una API RESTful completa para una tienda en línea. El proyecto implementa el **patrón CQRS (Command Query Responsibility Segregation)** utilizando **MediatR** como mediator, separando claramente las operaciones de escritura (Commands) de las de lectura (Queries). Además usa GraphQL, WebSockets y SignalR. El proyecto está diseñado con una arquitectura en capas utilizando múltiples bases de datos (PostgreSQL, MongoDB y Redis) para diferentes propósitos educativos para la formación de Desarrollo Web en Entornos Servidor (DAW).
+TiendaDawApi es una serie de servicios backend desarrollados con .NET 11 ASP.NET Core y C# 15 que implementa una API RESTful completa para una tienda en línea. El proyecto implementa el **patrón CQRS (Command Query Responsibility Segregation)** utilizando **MediatR** como mediator, separando claramente las operaciones de escritura (Commands) de las de lectura (Queries). Además usa GraphQL, WebSockets y SignalR. El proyecto está diseñado con una arquitectura en capas utilizando múltiples bases de datos (PostgreSQL, MongoDB y Redis) para diferentes propósitos educativos para la formación de Desarrollo Web en Entornos Servidor (DAW).
 
 - 🏪 **Gestión de Productos y Categorías**: CRUD completo con validaciones
 - 🛒 **Sistema de Pedidos**: Documentos embebidos con MongoDB
@@ -139,10 +139,10 @@ TiendaDawApi es una serie de servicios backend desarrollados con .NET 10 ASP.NET
 
 ## 🚀 Tecnologías
 
-- **.NET 10 con C# 14** - Plataforma principal
+- **.NET 11 con C# 15** - Plataforma principal
 - **ASP.NET Core Web API** - Framework REST
 - **ASP.NET Core Identity** - Autenticación y autorización alternativa (Auth:Mode=Identity) + OAuth 2.0 externo
-- **EF Core 10** - ORM con PostgreSQL y MongoDB
+- **EF Core 11** - ORM con PostgreSQL y MongoDB
 - **PostgreSQL 17** - Base de datos relacional
 - **MongoDB 7.0** - Base de datos de documentos
 - **Cassandra 5.0 (CassandraCSharpDriver)** - Base de datos de columnas para series temporales (histórico de precios y feed con TTL nativo)
@@ -156,7 +156,7 @@ TiendaDawApi es una serie de servicios backend desarrollados con .NET 10 ASP.NET
 - **HotChocolate** - GraphQL server
 - **NUnit + Moq** - Testing unitario de Handlers
 - **Polly 8** - Resiliencia (Retry, CircuitBreaker, Timeout) en el envío de emails
-- **CSharpFunctionalExtensions** - Railway Oriented Programming
+- **ROP nativo (union types)** - Railway Oriented Programming sin librerías externas: `Result<T, E>` (C# 15) + `DomainError closed`
 - **Testcontainers** - Tests de integración con bases de datos reales
 - **Bruno CLI** - Pruebas E2E de API
 - **Newman / Bruno / Node** - Ejecuciones E2E (colecciones + Automation runner)
@@ -794,7 +794,7 @@ TiendaDawApi-Cqrs-MediatR-NetCore/
 ├── CONTRATO-PARIDAD.md               # Contrato de paridad API origen ↔ CQRS
 ├── Reset-Database.ps1                # Reset de BD local (down -v + up + seeds)
 │
-├── TiendaApi.Api/                    # Proyecto Principal (ASP.NET Core 10)
+├── TiendaApi.Api/                    # Proyecto Principal (ASP.NET Core 11)
 │   ├── Program.cs                    # Configuración de Pipeline, DI y MediatR
 │   ├── Controllers/                  # Controladores REST que usan IMediator
 │   ├── MediatR/                     # CQRS Handlers con MediatR
@@ -1092,21 +1092,29 @@ graph TB
 
 ### 🛤️ Railway Oriented Programming (ROP)
 
-El proyecto implementa **Railway Oriented Programming (ROP)** usando la librería `CSharpFunctionalExtensions`, un patrón funcional que permite encadenar operaciones de forma segura, manejando errores sin necesidad de exceptions ni try-catch.
+El proyecto implementa **Railway Oriented Programming (ROP)** con **union types nativos de C# 15** — `Result<T, E>` vive en el propio proyecto (`TiendaApi.Api.Results`), sin librerías externas: un valor `T` **o** un error `E`, nunca ambos. Se crean por **conversión implícita** (`return valor;` / `return error;`) y se consumen con `switch` exhaustivo, manejando errores sin necesidad de exceptions ni try-catch.
 
 #### Conceptos Fundamentales
 
-| Concepto    | Descripción                                         | Ejemplo                              |
-| ----------- | --------------------------------------------------- | ------------------------------------ |
-| **Result**  | Wrapper que encapsula éxito o fallo                 | `Result<T, TError>`                  |
-| **Success** | Camino happy path con valor                         | `Result.Success(value)`              |
-| **Failure** | Camino de error con mensaje                         | `Result.Failure(error)`              |
-| **Bind**    | Encadena operaciones que retornan Result            | `result.Bind()`                      |
-| **Map**     | Transforma el valor en éxito                        | `result.Map(value => newValue)`      |
-| **Match**   | Maneja ambos casos (éxito y fallo)                  | `result.Match(onSuccess, onFailure)` |
-| **Ensure**  | Valida condiciones, retorna Failure si no se cumple | `result.Ensure(condition, error)`    |
+| Concepto       | Descripción                                    | Ejemplo                                                  |
+| -------------- | ---------------------------------------------- | -------------------------------------------------------- |
+| **Result**     | Union type que encapsula éxito o fallo         | `Result<T, E>` (C# 15)                                  |
+| **Valor**      | Camino happy path: se devuelve el valor        | `return value;` (conversión implícita)                   |
+| **Error**      | Camino de error: se devuelve el error tipado   | `return error;` (conversión implícita)                   |
+| **Guarda**     | Corta el flujo si el resultado es error        | `if (r is DomainError e) return e;`                      |
+| **Extracción** | Obtiene el valor cuando lo hay                 | `if (r is not Tipo v) { /* usar v */ }`                  |
+| **Switch**     | Maneja ambos casos (éxito y fallo), exhaustivo | `r switch { Tipo v => …, DomainError e => … }`           |
+| **Validación** | Corta con error si no se cumple la condición   | `if (!ok) return ProductoError.X();`                     |
 
 #### Anatomía del Patrón (Two-Track Model)
+
+Dos vías que nunca se cruzan: la del **éxito** avanza con guardas hasta el `switch` final; la del **error** se corta en cuanto aparece y se propaga hasta el controlador, que lo mapea a HTTP con `ToHttpResult<T>()`.
+
+```text
+                          ┌─ guardas OK ─→ valor ─→ switch ─→ HTTP 200/201
+entrada ──→ Result<T, E> ─┤
+                          └─ error ──────→ corta ──→ switch ─→ HTTP 4xx/5xx
+```
 
 #### Beneficios de ROP
 
@@ -1119,49 +1127,49 @@ El proyecto implementa **Railway Oriented Programming (ROP)** usando la librerí
 | **Testeabilidad**  | Facilidad para testear casos de error        |
 
 #### Ejemplos de Uso
-**Encadenamiento con Bind:**
+**Flujo secuencial con guardas:**
 ```csharp
 public async Task<Result<PedidoDto, DomainError>> CreatePedidoAsync(PedidoRequestDto dto)
 {
-    return await Validate(dto)
-        .Bind(ValidateStockAsync)      // Si falla, retorna inmediatamente
-        .Bind(CreatePedidoAsync)       // Continúa si todo ok
-        .Map(p => _mapper.Map<PedidoDto>(p));  // Transforma resultado
+    var validacion = await ValidateAsync(dto);
+    if (validacion is DomainError error) return error;      // corta si falla
+
+    var stock = await ValidateStockAsync(dto);
+    if (stock is DomainError stockError) return stockError; // corta si falla
+
+    var creado = await CreatePedidoAsync(dto);
+    if (creado is not Pedido p) return creado;              // error → se propaga tal cual
+
+    return _mapper.Map<PedidoDto>(p);                      // transforma el valor
 }
 ```
 
-**Manejo de Errores Personalizados:**
+**Errores de dominio (hojas `closed` de `DomainError`):**
 ```csharp
-public static class DomainErrors
-{
-    public static readonly DomainError NotFound = 
-        new("ENTITY_NOT_FOUND", "Entidad no encontrada");
-    
-    public static readonly DomainError InvalidState = 
-        new("INVALID_STATE", "Estado inválido para la operación");
-    
-    public static readonly DomainError ConcurrencyConflict = 
-        new("CONCURRENCY_CONFLICT", "Conflicto de concurrencia");
-}
+// Cada dominio tiene sus fábricas sobre hojas sealed:
+// NotFoundError (404), ValidationError (400), ConflictError (409),
+// BusinessRuleError (422), UnauthorizedError (401), ForbiddenError (403),
+// InternalError (500).
 
-// Uso
-return Result.Failure<ProductoDto, DomainError>(DomainErrors.NotFound);
+// Uso en el servicio — conversión implícita, sin fábricas de Result:
+if (producto is null)
+    return ProductoError.NotFound(id);
+
+return producto;
 ```
 
 **Patrón en Controllers:**
 ```csharp
 [HttpPost]
-public async Task<IActionResult> Create([FromBody] ProductoRequestDto dto)
+public async Task<ActionResult<ProductoDto>> Create([FromBody] ProductoRequestDto dto)
 {
     var result = await _productoService.CreateAsync(dto);
-    
-    return result.Match(
-        onSuccess: producto => CreatedAtAction(
-            nameof(GetById), 
-            new { id = producto.Id }, 
-            producto),
-        onFailure: error => BadRequest(new { error.Code, error.Message })
-    );
+
+    return result switch
+    {
+        ProductoDto producto => CreatedAtAction(nameof(GetById), new { id = producto.Id }, producto),
+        DomainError error => error.ToHttpResult<ProductoDto>()
+    };
 }
 ```
 
@@ -1172,8 +1180,29 @@ public async Task<IActionResult> Create([FromBody] ProductoRequestDto dto)
 | **Errores**     | Exceptions                | Valores                 |
 | **Flujo**       | Saltos inesperados        | Lineal                  |
 | **Tipado**      | Exception genérica        | Error tipado específico |
-| **Composición** | Difícil                   | natural con Bind/Map    |
-| **Performance** | Costoso (stack unwinding) | Barato (simple wrapper) |
+| **Composición** | Difícil                   | natural con guardas y switch |
+| **Performance** | Costoso (stack unwinding) | Barato (union type) |
+
+#### Tests del patrón (recetas)
+
+El union no tiene miembros: las aserciones se escriben con **pattern matching** (lo que se comprueba es idéntico al patrón con librería):
+
+```csharp
+// Éxito (solo flag)
+(result is DomainError).Should().BeFalse("se esperaba éxito");
+
+// Éxito + valor: extracción con switch (brazo de valor primero)
+var productos = result switch
+{
+    IEnumerable<ProductoDto> v => v,
+    DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+};
+productos.Should().HaveCount(1);
+
+// Error: guarda que vincula el error
+if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+error.Should().BeOfType<NotFoundError>();
+```
 
 ## 🎯 Arquitectura CQRS con MediatR
 

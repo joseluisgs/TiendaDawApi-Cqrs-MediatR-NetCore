@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Asp.Versioning;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -36,10 +36,11 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IEnumerable<PedidoDto>>> GetAllPedidos() {
         Result<IEnumerable<PedidoDto>, DomainError> resultado = await mediator.Send(new GetAllPedidosListQuery());
-        return resultado.Match(
-            pedidos => Ok(pedidos),
-            error => (ActionResult<IEnumerable<PedidoDto>>)new ObjectResult(new { message = error.Message })
-                { StatusCode = StatusCodes.Status500InternalServerError });
+        return resultado switch {
+            IEnumerable<PedidoDto> pedidos => Ok(pedidos),
+            DomainError error => (ActionResult<IEnumerable<PedidoDto>>)new ObjectResult(new { message = error.Message })
+                { StatusCode = StatusCodes.Status500InternalServerError }
+        };
     }
 
     /// <summary>
@@ -62,17 +63,17 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
         [FromQuery] string? direction = null) {
         Result<PagedResult<PedidoDto>, DomainError> resultado =
             await mediator.Send(new GetAllPedidosQuery(page - 1, size));
-        return resultado.Match(
-            pedidos => {
-                string linkHeader = PaginationLinksHelper.CreateLinkHeader(pedidos, Request, sortBy, direction);
-                if (!string.IsNullOrEmpty(linkHeader)) {
-                    Response.Headers.Append("Link", linkHeader);
-                }
+        if (resultado is not PagedResult<PedidoDto> pedidos) {
+            return new ObjectResult(new { message = resultado is DomainError error ? error.Message : "Error interno" })
+                { StatusCode = StatusCodes.Status500InternalServerError };
+        }
 
-                return (ActionResult<PagedResult<PedidoDto>>)pedidos;
-            },
-            error => (ActionResult<PagedResult<PedidoDto>>)new ObjectResult(new { message = error.Message })
-                { StatusCode = StatusCodes.Status500InternalServerError });
+        string linkHeader = PaginationLinksHelper.CreateLinkHeader(pedidos, Request, sortBy, direction);
+        if (!string.IsNullOrEmpty(linkHeader)) {
+            Response.Headers.Append("Link", linkHeader);
+        }
+
+        return pedidos;
     }
 
     /// <summary>
@@ -87,9 +88,10 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PedidoDto>> GetPedidoById(string id) {
         Result<PedidoDto, DomainError> resultado = await mediator.Send(new GetPedidoByIdQuery(id));
-        return resultado.Match(
-            pedido => pedido,
-            error => error.ToHttpResult<PedidoDto>());
+        return resultado switch {
+            PedidoDto pedido => pedido,
+            DomainError error => error.ToHttpResult<PedidoDto>()
+        };
     }
 
     /// <summary>
@@ -106,9 +108,10 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PedidoDto>> UpdatePedidoAdmin(string id, [FromBody] UpdatePedidoDto dto) {
         Result<PedidoDto, DomainError> resultado = await mediator.Send(new UpdatePedidoAdminCommand(id, dto));
-        return resultado.Match(
-            pedido => pedido,
-            error => error.ToHttpResult<PedidoDto>());
+        return resultado switch {
+            PedidoDto pedido => pedido,
+            DomainError error => error.ToHttpResult<PedidoDto>()
+        };
     }
 
     /// <summary>
@@ -122,16 +125,18 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> DeletePedidoAdmin(string id) {
-        UnitResult<DomainError> resultado = await mediator.Send(new DeletePedidoAdminCommand(id));
-        if (resultado.IsSuccess) {
-            return NoContent();
-        }
-
-        DomainError error = resultado.Error;
-        return error switch {
-            NotFoundError => NotFound(new { message = error.Message }),
-            ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
-            _ => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+        Result<bool, DomainError> resultado = await mediator.Send(new DeletePedidoAdminCommand(id));
+        return resultado switch {
+            bool => NoContent(),
+            DomainError error => error switch {
+                NotFoundError => NotFound(new { message = error.Message }),
+                ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
+                ValidationError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                ConflictError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                BusinessRuleError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                UnauthorizedError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                InternalError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+            }
         };
     }
 
@@ -149,9 +154,10 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PedidoDto>> UpdatePedidoEstado(string id, [FromBody] UpdateEstadoDto dto) {
         Result<PedidoDto, DomainError> resultado = await mediator.Send(new UpdatePedidoEstadoCommand(id, dto.Estado));
-        return resultado.Match(
-            pedido => pedido,
-            error => error.ToHttpResult<PedidoDto>());
+        return resultado switch {
+            PedidoDto pedido => pedido,
+            DomainError error => error.ToHttpResult<PedidoDto>()
+        };
     }
 
     /// <summary>
@@ -175,10 +181,11 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
         }
 
         Result<IEnumerable<PedidoDto>, DomainError> resultado = await mediator.Send(new GetMyPedidosQuery(userId));
-        return resultado.Match(
-            pedidos => Ok(pedidos),
-            error => (ActionResult<IEnumerable<PedidoDto>>)new ObjectResult(new { message = error.Message })
-                { StatusCode = StatusCodes.Status500InternalServerError });
+        return resultado switch {
+            IEnumerable<PedidoDto> pedidos => Ok(pedidos),
+            DomainError error => (ActionResult<IEnumerable<PedidoDto>>)new ObjectResult(new { message = error.Message })
+                { StatusCode = StatusCodes.Status500InternalServerError }
+        };
     }
 
     /// <summary>
@@ -208,17 +215,17 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
 
         Result<PagedResult<PedidoDto>, DomainError> resultado =
             await mediator.Send(new GetMyPedidosPagedQuery(userId, page - 1, size));
-        return resultado.Match(
-            pedidos => {
-                string linkHeader = PaginationLinksHelper.CreateLinkHeader(pedidos, Request, sortBy, direction);
-                if (!string.IsNullOrEmpty(linkHeader)) {
-                    Response.Headers.Append("Link", linkHeader);
-                }
+        if (resultado is not PagedResult<PedidoDto> pedidos) {
+            return new ObjectResult(new { message = resultado is DomainError error ? error.Message : "Error interno" })
+                { StatusCode = StatusCodes.Status500InternalServerError };
+        }
 
-                return (ActionResult<PagedResult<PedidoDto>>)pedidos;
-            },
-            error => (ActionResult<PagedResult<PedidoDto>>)new ObjectResult(new { message = error.Message })
-                { StatusCode = StatusCodes.Status500InternalServerError });
+        string linkHeader = PaginationLinksHelper.CreateLinkHeader(pedidos, Request, sortBy, direction);
+        if (!string.IsNullOrEmpty(linkHeader)) {
+            Response.Headers.Append("Link", linkHeader);
+        }
+
+        return pedidos;
     }
 
     /// <summary>
@@ -242,13 +249,10 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
         }
 
         Result<PedidoDto, DomainError> resultado = await mediator.Send(new CreatePedidoCommand(userId, dto));
-        if (resultado.IsSuccess) {
-            PedidoDto pedido = resultado.Value;
-            return CreatedAtAction(nameof(GetMyPedidoById), new { id = pedido.Id }, pedido);
-        }
-
-        DomainError error = resultado.Error;
-        return error.ToHttpResult<PedidoDto>();
+        return resultado switch {
+            PedidoDto pedido => CreatedAtAction(nameof(GetMyPedidoById), new { id = pedido.Id }, pedido),
+            DomainError error => error.ToHttpResult<PedidoDto>()
+        };
     }
 
     /// <summary>
@@ -272,9 +276,10 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
         }
 
         Result<PedidoDto, DomainError> resultado = await mediator.Send(new GetMyPedidoByIdQuery(id, userId));
-        return resultado.Match(
-            pedido => pedido,
-            error => error.ToHttpResult<PedidoDto>());
+        return resultado switch {
+            PedidoDto pedido => pedido,
+            DomainError error => error.ToHttpResult<PedidoDto>()
+        };
     }
 
     /// <summary>
@@ -300,9 +305,10 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
         }
 
         Result<PedidoDto, DomainError> resultado = await mediator.Send(new UpdateMyPedidoCommand(id, userId, dto));
-        return resultado.Match(
-            pedido => pedido,
-            error => error.ToHttpResult<PedidoDto>());
+        return resultado switch {
+            PedidoDto pedido => pedido,
+            DomainError error => error.ToHttpResult<PedidoDto>()
+        };
     }
 
     /// <summary>
@@ -326,16 +332,18 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
             return Unauthorized(new { message = "Usuario no autenticado correctamente" });
         }
 
-        UnitResult<DomainError> resultado = await mediator.Send(new DeleteMyPedidoCommand(id, userId));
-        if (resultado.IsSuccess) {
-            return NoContent();
-        }
-
-        DomainError error = resultado.Error;
-        return error switch {
-            NotFoundError => NotFound(new { message = error.Message }),
-            ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
-            _ => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+        Result<bool, DomainError> resultado = await mediator.Send(new DeleteMyPedidoCommand(id, userId));
+        return resultado switch {
+            bool => NoContent(),
+            DomainError error => error switch {
+                NotFoundError => NotFound(new { message = error.Message }),
+                ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
+                ValidationError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                ConflictError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                BusinessRuleError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                UnauthorizedError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                InternalError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+            }
         };
     }
 }

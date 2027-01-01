@@ -16,7 +16,7 @@ namespace TiendaApi.Api.MediatR.Productos.Sync;
 ///     resultado: el read model es una proyección del comando ya commiteado, con
 ///     su propio ciclo de reparación (seeder de arranque + job reparador).
 ///     Se registra automáticamente por el barrido de MediatR
-///     (RegisterServicesFromAssemblyContaining&lt;Program&gt;).
+///     (RegisterServicesFromAssemblyContaining sobre Program).
 /// </summary>
 public class ProductoReadSyncHandler(
     IProductoReadRepository readRepository,

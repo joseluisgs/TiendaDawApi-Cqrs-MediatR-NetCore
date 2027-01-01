@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.OutputCaching;
 using Serilog;
@@ -33,7 +33,7 @@ public class UpdatePedidoAdminCommandHandler(
         UpdatePedidoAdminCommand request, CancellationToken cancellationToken) {
         Pedido? pedido = await repository.FindByIdAsync(request.Id);
         if (pedido is null) {
-            return Result.Failure<PedidoDto, DomainError>(PedidoError.NotFound(request.Id));
+            return PedidoError.NotFound(request.Id);
         }
 
         string estadoAnterior = pedido.Estado;
@@ -65,6 +65,6 @@ public class UpdatePedidoAdminCommandHandler(
 
         Log.Information("Notificación publicada para pedido actualizado por admin ID: {PedidoId}", dto.Id);
 
-        return Result.Success<PedidoDto, DomainError>(dto);
+        return dto;
     }
 }

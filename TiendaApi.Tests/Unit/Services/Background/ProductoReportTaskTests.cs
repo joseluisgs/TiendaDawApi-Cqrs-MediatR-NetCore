@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -59,10 +59,10 @@ public class ProductoReportTaskTests {
         ProductoReportTask task = CreateTask();
 
         // Act
-        UnitResult<DomainError> result = await task.ExecuteAsync();
+        Result<bool, DomainError> result = await task.ExecuteAsync();
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -74,10 +74,10 @@ public class ProductoReportTaskTests {
             .ReturnsAsync(new List<ProductoRead>());
 
         // Act
-        UnitResult<DomainError> result = await task.ExecuteAsync();
+        Result<bool, DomainError> result = await task.ExecuteAsync();
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -105,10 +105,10 @@ public class ProductoReportTaskTests {
             .Returns(Task.CompletedTask);
 
         // Act
-        UnitResult<DomainError> result = await task.ExecuteAsync();
+        Result<bool, DomainError> result = await task.ExecuteAsync();
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
         _mockEmailService.Verify(e => e.EnqueueEmailAsync(It.IsAny<EmailMessage>()), Times.Exactly(2));
     }
 
@@ -128,10 +128,10 @@ public class ProductoReportTaskTests {
             .ReturnsAsync(new List<User>());
 
         // Act
-        UnitResult<DomainError> result = await task.ExecuteAsync();
+        Result<bool, DomainError> result = await task.ExecuteAsync();
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
         _mockEmailService.Verify(e => e.EnqueueEmailAsync(It.IsAny<EmailMessage>()), Times.Never);
     }
 
@@ -146,10 +146,10 @@ public class ProductoReportTaskTests {
             .ReturnsAsync(productos);
 
         // Act
-        UnitResult<DomainError> result = await task.ExecuteAsync();
+        Result<bool, DomainError> result = await task.ExecuteAsync();
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
         _mockProductoService.Verify(r => r.GetRecentlyCreatedAsync(14), Times.Once);
     }
 
@@ -176,10 +176,10 @@ public class ProductoReportTaskTests {
             .Returns(Task.CompletedTask);
 
         // Act
-        UnitResult<DomainError> result = await task.ExecuteAsync();
+        Result<bool, DomainError> result = await task.ExecuteAsync();
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
         _mockEmailService.Verify(e => e.EnqueueEmailAsync(It.IsAny<EmailMessage>()), Times.Once);
     }
 

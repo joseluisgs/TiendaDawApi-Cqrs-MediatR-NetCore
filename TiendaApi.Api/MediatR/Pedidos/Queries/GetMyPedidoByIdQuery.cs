@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Dtos.Pedidos;
 using TiendaApi.Api.Errors;
@@ -25,13 +25,13 @@ public class GetMyPedidoByIdQueryHandler(IPedidosRepository repository)
         GetMyPedidoByIdQuery request, CancellationToken cancellationToken) {
         Pedido? pedido = await repository.FindByIdAsync(request.PedidoId);
         if (pedido is null) {
-            return Result.Failure<PedidoDto, DomainError>(PedidoError.NotFound(request.PedidoId));
+            return PedidoError.NotFound(request.PedidoId);
         }
 
         if (pedido.UserId != request.UserId) {
-            return Result.Failure<PedidoDto, DomainError>(PedidoError.NoPropietario(request.UserId, request.PedidoId));
+            return PedidoError.NoPropietario(request.UserId, request.PedidoId);
         }
 
-        return Result.Success<PedidoDto, DomainError>(pedido.ToDto());
+        return pedido.ToDto();
     }
 }

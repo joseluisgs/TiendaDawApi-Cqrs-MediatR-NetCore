@@ -9,7 +9,7 @@ using Moq;
 using NUnit.Framework;
 using Microsoft.Extensions.DependencyInjection;
 using FluentAssertions;
-using CSharpFunctionalExtensions;
+using ClientBlazor.Cliente.Results;
 
 namespace ClientBlazor.Tests.Components;
 

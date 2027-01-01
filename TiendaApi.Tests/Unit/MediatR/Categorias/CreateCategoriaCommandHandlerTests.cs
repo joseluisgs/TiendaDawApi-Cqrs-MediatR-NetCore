@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
@@ -28,7 +28,7 @@ public class CreateCategoriaCommandHandlerTests {
         Result<CategoriaDto, DomainError> result =
             await handler.Handle(new CreateCategoriaCommand(dto), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -44,7 +44,7 @@ public class CreateCategoriaCommandHandlerTests {
         Result<CategoriaDto, DomainError> result =
             await handler.Handle(new CreateCategoriaCommand(dto), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
         repository.Verify(r => r.SaveAsync(It.IsAny<Categoria>()), Times.Never);
     }
 
@@ -61,6 +61,6 @@ public class CreateCategoriaCommandHandlerTests {
         Result<CategoriaDto, DomainError> result =
             await handler.Handle(new CreateCategoriaCommand(dto), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

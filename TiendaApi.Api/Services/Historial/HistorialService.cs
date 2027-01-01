@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using TiendaApi.Api.Dtos.Historial;
 using TiendaApi.Api.Errors;
 using TiendaApi.Api.Errors.Productos;
@@ -25,15 +25,15 @@ public class HistorialService(
         long productoId, DateTime? desde, DateTime? hasta, int limit) {
         Producto? producto = await productoRepository.FindByIdAsync(productoId);
         if (producto is null) {
-            return Result.Failure<IReadOnlyList<HistorialPrecioDto>, DomainError>(
-                ProductoError.NotFound(productoId));
+            return 
+                ProductoError.NotFound(productoId);
         }
 
         if (desde.HasValue && hasta.HasValue && desde.Value > hasta.Value) {
-            return Result.Failure<IReadOnlyList<HistorialPrecioDto>, DomainError>(
+            return 
                 new ValidationError(
                     "El rango de fechas no puede estar invertido",
-                    new Dictionary<string, string[]> { ["desde"] = ["No puede ser posterior a 'hasta'"] }));
+                    new Dictionary<string, string[]> { ["desde"] = ["No puede ser posterior a 'hasta'"] });
         }
 
         int limitEfectivo = Math.Clamp(limit, 1, 200);
@@ -41,19 +41,19 @@ public class HistorialService(
         try {
             IReadOnlyList<HistorialPrecioDto> serie = await historialRepository.GetHistorialPreciosAsync(
                 productoId, desde, hasta, limitEfectivo);
-            return Result.Success<IReadOnlyList<HistorialPrecioDto>, DomainError>(serie);
+            return serie;
         } catch (Exception ex) {
             logger.LogWarning(ex,
                 "Cassandra no disponible: el historial del producto {Id} responde vacio (modo degradado)", productoId);
-            return Result.Success<IReadOnlyList<HistorialPrecioDto>, DomainError>(Array.Empty<HistorialPrecioDto>());
+            return Array.Empty<HistorialPrecioDto>();
         }
     }
 
     /// <inheritdoc />
-    public async Task<UnitResult<DomainError>> RegistrarVistaAsync(long usuarioId, long productoId) {
+    public async Task<Result<bool, DomainError>> RegistrarVistaAsync(long usuarioId, long productoId) {
         Producto? producto = await productoRepository.FindByIdAsync(productoId);
         if (producto is null) {
-            return UnitResult.Failure<DomainError>(ProductoError.NotFound(productoId));
+            return ProductoError.NotFound(productoId);
         }
 
         try {
@@ -65,7 +65,7 @@ public class HistorialService(
                 productoId, usuarioId);
         }
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 
     /// <inheritdoc />

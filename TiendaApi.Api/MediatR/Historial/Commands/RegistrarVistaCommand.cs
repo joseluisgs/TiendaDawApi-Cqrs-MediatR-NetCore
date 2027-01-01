@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Errors;
 using TiendaApi.Api.Services.Historial;
@@ -11,7 +11,7 @@ namespace TiendaApi.Api.MediatR.Historial.Commands;
 /// <param name="UsuarioId">Usuario autenticado (partition key del feed).</param>
 /// <param name="ProductoId">Producto visto.</param>
 public record RegistrarVistaCommand(long UsuarioId, long ProductoId)
-    : IRequest<UnitResult<DomainError>>;
+    : IRequest<Result<bool, DomainError>>;
 
 /// <summary>
 ///     Handler de RegistrarVistaCommand. Delega en la fachada IHistorialService:
@@ -19,9 +19,9 @@ public record RegistrarVistaCommand(long UsuarioId, long ProductoId)
 ///     Q-B queda en la fachada, sin lógica añadida en el handler.
 /// </summary>
 public class RegistrarVistaCommandHandler(IHistorialService service)
-    : IRequestHandler<RegistrarVistaCommand, UnitResult<DomainError>> {
+    : IRequestHandler<RegistrarVistaCommand, Result<bool, DomainError>> {
     /// <inheritdoc />
-    public Task<UnitResult<DomainError>> Handle(
+    public Task<Result<bool, DomainError>> Handle(
         RegistrarVistaCommand request, CancellationToken cancellationToken) {
         return service.RegistrarVistaAsync(request.UsuarioId, request.ProductoId);
     }

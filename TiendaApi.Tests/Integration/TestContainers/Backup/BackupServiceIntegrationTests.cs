@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -117,10 +117,10 @@ public class BackupServiceIntegrationTests {
         await SembrarAsync();
 
         using var salida = new MemoryStream();
-        UnitResult<DomainError> export = await _servicio!.ExportarAsync(
+        Result<bool, DomainError> export = await _servicio!.ExportarAsync(
             salida, "json", ["categorias", "proveedores", "productos"], false);
 
-        export.IsSuccess.Should().BeTrue(export.IsFailure ? export.Error.Message : "");
+        (export is DomainError).Should().BeFalse(export is DomainError e ? e.Message : "");
         salida.Length.Should().BeGreaterThan(0);
 
         salida.Position = 0;
@@ -139,9 +139,9 @@ public class BackupServiceIntegrationTests {
     public async Task Exportar_ConFormatoDesconocido_RetornaErrorSinEscribirNada() {
         using var salida = new MemoryStream();
 
-        UnitResult<DomainError> export = await _servicio!.ExportarAsync(salida, "xml", ["productos"], false);
+        Result<bool, DomainError> export = await _servicio!.ExportarAsync(salida, "xml", ["productos"], false);
 
-        export.IsFailure.Should().BeTrue("el formato xml no existe");
+        (export is DomainError).Should().BeTrue("el formato xml no existe");
         salida.Length.Should().Be(0, "no debe escribirse nada si el formato no vale");
     }
 
@@ -176,10 +176,14 @@ public class BackupServiceIntegrationTests {
         Result<ImportReportDto, DomainError> informe =
             await _servicio!.ImportarAsync(entrada, "json", ["productos"], true);
 
-        informe.IsSuccess.Should().BeTrue(informe.IsFailure ? informe.Error.Message : "");
-        informe.Value.DryRun.Should().BeTrue();
-        informe.Value.Entidades.Should().ContainSingle();
-        informe.Value.Entidades[0].Leidos.Should().Be(3);
+        (informe is DomainError).Should().BeFalse(informe is DomainError e ? e.Message : "");
+        ImportReportDto reporte = informe switch {
+            ImportReportDto v => v,
+            DomainError err => throw new InvalidOperationException($"Se esperaba éxito, llegó: {err.Message}")
+        };
+        reporte.DryRun.Should().BeTrue();
+        reporte.Entidades.Should().ContainSingle();
+        reporte.Entidades[0].Leidos.Should().Be(3);
         int despues = await ContarProductosAsync();
         despues.Should().Be(antes, "dryRun no debe tocar nada");
     }
@@ -204,9 +208,13 @@ public class BackupServiceIntegrationTests {
         Result<ImportReportDto, DomainError> informe = await _servicio!.ImportarAsync(entrada, "json",
             ["productos", "categorias", "proveedores"], false);
 
-        informe.IsSuccess.Should().BeTrue(informe.IsFailure ? informe.Error.Message : "");
-        informe.Value.Completo.Should().BeTrue(
-            string.Join("; ", informe.Value.Entidades.SelectMany(e => e.Errores).Select(e => e.Mensaje)));
+        (informe is DomainError).Should().BeFalse(informe is DomainError e ? e.Message : "");
+        ImportReportDto reporte = informe switch {
+            ImportReportDto v => v,
+            DomainError err => throw new InvalidOperationException($"Se esperaba éxito, llegó: {err.Message}")
+        };
+        reporte.Completo.Should().BeTrue(
+            string.Join("; ", reporte.Entidades.SelectMany(e => e.Errores).Select(e => e.Mensaje)));
 
         Producto? producto = await _dbContext!.Productos.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == 9999);
@@ -248,9 +256,13 @@ public class BackupServiceIntegrationTests {
         Result<ImportReportDto, DomainError> informe =
             await _servicio!.ImportarAsync(entrada, "json", ["productos"], false);
 
-        informe.IsSuccess.Should().BeTrue("los errores de fila no son un fallo de la operación");
-        informe.Value.Completo.Should().BeFalse();
-        IReadOnlyList<ErrorFilaDto> errores = informe.Value.Entidades.Single().Errores;
+        (informe is DomainError).Should().BeFalse("los errores de fila no son un fallo de la operación");
+        ImportReportDto reporte = informe switch {
+            ImportReportDto v => v,
+            DomainError err => throw new InvalidOperationException($"Se esperaba éxito, llegó: {err.Message}")
+        };
+        reporte.Completo.Should().BeFalse();
+        IReadOnlyList<ErrorFilaDto> errores = reporte.Entidades.Single().Errores;
         errores.Should().ContainSingle().Which.Mensaje.Should().Contain("999999");
 
         // La fila válida (el primer producto exportado) sí está: el error de una
@@ -270,10 +282,14 @@ public class BackupServiceIntegrationTests {
         Result<ImportReportDto, DomainError> informe =
             await _servicio!.ImportarAsync(entrada, "csv", ["categorias"], false);
 
-        informe.IsSuccess.Should().BeTrue(informe.IsFailure ? informe.Error.Message : "");
-        informe.Value.Entidades.Should().ContainSingle();
-        informe.Value.Entidades[0].Leidos.Should().Be(3);
-        informe.Value.Entidades[0].SinCambios.Should().Be(3, "el round-trip no debe cambiar nada");
+        (informe is DomainError).Should().BeFalse(informe is DomainError e ? e.Message : "");
+        ImportReportDto reporte = informe switch {
+            ImportReportDto v => v,
+            DomainError err => throw new InvalidOperationException($"Se esperaba éxito, llegó: {err.Message}")
+        };
+        reporte.Entidades.Should().ContainSingle();
+        reporte.Entidades[0].Leidos.Should().Be(3);
+        reporte.Entidades[0].SinCambios.Should().Be(3, "el round-trip no debe cambiar nada");
     }
 
     // ────────────────────────────────────────────────────────────
@@ -318,8 +334,8 @@ public class BackupServiceIntegrationTests {
 
     private async Task<string> ExportarTextoAsync(string formato, string[] entidades) {
         using var salida = new MemoryStream();
-        UnitResult<DomainError> resultado = await _servicio!.ExportarAsync(salida, formato, entidades, false);
-        resultado.IsSuccess.Should().BeTrue(resultado.IsFailure ? resultado.Error.Message : "");
+        Result<bool, DomainError> resultado = await _servicio!.ExportarAsync(salida, formato, entidades, false);
+        (resultado is DomainError).Should().BeFalse(resultado is DomainError e ? e.Message : "");
         salida.Position = 0;
         return new StreamReader(salida).ReadToEnd();
     }

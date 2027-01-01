@@ -6,7 +6,7 @@ namespace TiendaApi.Api.Realtime.Common;
 ///     DTO genérico de notificación para broadcasts en tiempo real.
 /// </summary>
 /// <example>
-///     var notificacion = Notificacion&lt;ProductoDto&gt;.Create("productos", Tipo.CREATE, productoDto);
+///     var notificacion = <see cref="Notificacion{T}"/>.Create("productos", Tipo.CREATE, productoDto);
 ///     // Serialización: {"entity":"productos","type":"CREATE","data":{...},"createdAt":"2025-01-18T10:30:00Z"}
 /// </example>
 /// <typeparam name="T">Tipo de datos.</typeparam>

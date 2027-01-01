@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.OutputCaching;
 using Serilog;
@@ -36,7 +36,7 @@ public class UpdateProductoPartialCommandHandler(
         UpdateProductoPartialCommand request, CancellationToken cancellationToken) {
         Producto? producto = await repository.FindByIdAsync(request.Id);
         if (producto is null) {
-            return Result.Failure<ProductoDto, DomainError>(ProductoError.NotFound(request.Id));
+            return ProductoError.NotFound(request.Id);
         }
 
         long oldCategoriaId = producto.CategoriaId;
@@ -67,7 +67,7 @@ public class UpdateProductoPartialCommandHandler(
             "Notificación publicada y caché invalidada para producto actualizado parcialmente ID: {ProductoId}",
             dto.Id);
 
-        return Result.Success<ProductoDto, DomainError>(dto);
+        return dto;
     }
 
     /// <summary>

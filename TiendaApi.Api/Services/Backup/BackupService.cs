@@ -3,7 +3,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.OutputCaching;
@@ -99,11 +99,11 @@ public class BackupService(
     }
 
     /// <inheritdoc />
-    public async Task<UnitResult<DomainError>> ExportarAsync(
+    public async Task<Result<bool, DomainError>> ExportarAsync(
         Stream salida, string formato, IReadOnlyList<string> entidades, bool incluirBorrados) {
-        UnitResult<DomainError> validacion = ValidarPeticion(formato, entidades);
-        if (validacion.IsFailure) {
-            return UnitResult.Failure<DomainError>(validacion.Error);
+        Result<bool, DomainError> validacion = ValidarPeticion(formato, entidades);
+        if (validacion is DomainError validacionError) {
+            return validacionError;
         }
 
         // Se carga TODO antes de escribir: si algo falla, la respuesta aún no se ha tocado.
@@ -130,7 +130,7 @@ public class BackupService(
             "Backup exportado en formato {Formato}: {Categorias} categorías, {Productos} productos, {Proveedores} proveedores",
             formato, datos.Categorias.Count, datos.Productos.Count, datos.Proveedores.Count);
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 
     /// <inheritdoc />
@@ -138,12 +138,12 @@ public class BackupService(
         Stream fichero, string formato, IReadOnlyList<string> entidades, bool dryRun) {
         string[] formatos = string.IsNullOrWhiteSpace(formato) ? Formatos : [formato.Trim().ToLowerInvariant()];
         if (formatos.Length != 1 || !Formatos.Contains(formatos[0])) {
-            return Result.Failure<ImportReportDto, DomainError>(BackupError.FormatoDesconocido(formato));
+            return BackupError.FormatoDesconocido(formato);
         }
 
-        UnitResult<DomainError> validacion = ValidarPeticion(formatos[0], entidades);
-        if (validacion.IsFailure) {
-            return Result.Failure<ImportReportDto, DomainError>(validacion.Error);
+        Result<bool, DomainError> validacion = ValidarPeticion(formatos[0], entidades);
+        if (validacion is DomainError validacionError) {
+            return validacionError;
         }
 
         var reloj = Stopwatch.StartNew();
@@ -152,18 +152,18 @@ public class BackupService(
         try {
             backup = await LeerAsync(fichero, formatos[0], entidades);
         } catch (BackupException ex) {
-            return Result.Failure<ImportReportDto, DomainError>(ex.Error);
+            return ex.Error;
         } catch (JsonException ex) {
-            return Result.Failure<ImportReportDto, DomainError>(
-                BackupError.FormatoInvalido($"JSON inválido ({ex.Message})"));
+            return 
+                BackupError.FormatoInvalido($"JSON inválido ({ex.Message})");
         } catch (InvalidDataException ex) {
-            return Result.Failure<ImportReportDto, DomainError>(
-                BackupError.FormatoInvalido(ex.Message));
+            return 
+                BackupError.FormatoInvalido(ex.Message);
         }
 
         if (backup is null) {
-            return Result.Failure<ImportReportDto, DomainError>(
-                BackupError.FormatoInvalido("el fichero está vacío o no contiene ninguna entidad pedida"));
+            return 
+                BackupError.FormatoInvalido("el fichero está vacío o no contiene ninguna entidad pedida");
         }
 
         var informes = new List<EntidadImportReportDto>();
@@ -204,7 +204,7 @@ public class BackupService(
             "Backup importado ({Formato}, dryRun={DryRun}): completo={Completo} en {Ms} ms",
             formatos[0], dryRun, completo, informe.DuracionMs);
 
-        return Result.Success<ImportReportDto, DomainError>(informe);
+        return informe;
     }
 
     /// <inheritdoc />
@@ -232,7 +232,7 @@ public class BackupService(
                 "dryRun=true valida sin escribir nada",
                 "categorias → proveedores → productos"));
 
-        return Task.FromResult(Result.Success<CatalogoFormatosDto, DomainError>(catalogo));
+        return Task.FromResult<Result<CatalogoFormatosDto, DomainError>>(catalogo);
     }
 
     // ────────────────────────────────────────────────────────────
@@ -510,22 +510,22 @@ public class BackupService(
     // ────────────────────────────────────────────────────────────
 
     /// <summary>Valida formato y entidades antes de tocar el fichero.</summary>
-    private static UnitResult<DomainError> ValidarPeticion(string formato, IReadOnlyList<string> entidades) {
+    private static Result<bool, DomainError> ValidarPeticion(string formato, IReadOnlyList<string> entidades) {
         if (!Formatos.Contains(formato)) {
-            return UnitResult.Failure<DomainError>(BackupError.FormatoDesconocido(formato));
+            return BackupError.FormatoDesconocido(formato);
         }
 
         if (entidades.Count == 0) {
-            return UnitResult.Failure<DomainError>(BackupError.EntidadDesconocida("(ninguna)"));
+            return BackupError.EntidadDesconocida("(ninguna)");
         }
 
         foreach (string entidad in entidades) {
             if (!Entidades.Contains(entidad)) {
-                return UnitResult.Failure<DomainError>(BackupError.EntidadDesconocida(entidad));
+                return BackupError.EntidadDesconocida(entidad);
             }
         }
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 
     /// <summary>

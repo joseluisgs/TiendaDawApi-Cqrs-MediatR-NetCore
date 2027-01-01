@@ -238,6 +238,6 @@ static void PrintStartupInfo(bool isDevelopment, IConfiguration configuration) {
 
 /// <summary>
 ///     Declaración parcial del programa para que los tests de integración
-///     puedan crear la aplicación con <c>WebApplicationFactory&lt;Program&gt;</c>.
+///     puedan crear la aplicación con el WebApplicationFactory de Program.
 /// </summary>
 public partial class Program;

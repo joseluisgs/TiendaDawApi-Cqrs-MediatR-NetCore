@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
@@ -31,7 +31,7 @@ public class CreateUserCommandHandlerTests {
 
         Result<UserDto, DomainError> result = await handler.Handle(new CreateUserCommand(dto), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
         mediator.Verify(m => m.Publish(It.IsAny<UsuarioRegistradoNotification>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -50,7 +50,7 @@ public class CreateUserCommandHandlerTests {
 
         Result<UserDto, DomainError> result = await handler.Handle(new CreateUserCommand(dto), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -67,7 +67,7 @@ public class CreateUserCommandHandlerTests {
 
         Result<UserDto, DomainError> result = await handler.Handle(new CreateUserCommand(dto), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -85,6 +85,6 @@ public class CreateUserCommandHandlerTests {
 
         Result<UserDto, DomainError> result = await handler.Handle(new CreateUserCommand(dto), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentValidation;
 using FluentValidation.Results;
 using MediatR;
@@ -47,14 +47,14 @@ public class ProveedorService(
 
         if (cached is not null) {
             logger.LogInformation("Devolviendo proveedores desde caché");
-            return Result.Success<IEnumerable<ProveedorDto>, DomainError>(cached);
+            return cached;
         }
 
         IEnumerable<Proveedor> proveedores = await repository.FindAllAsync();
         IEnumerable<ProveedorDto> dtos = proveedores.ToDtoList();
 
-        return Result.Success<IEnumerable<ProveedorDto>, DomainError>(dtos)
-            .Tap(_ => AñadirCache(cacheKey, dtos));
+        AñadirCache(cacheKey, dtos);
+        return dtos;
     }
 
     /// <inheritdoc />
@@ -72,7 +72,7 @@ public class ProveedorService(
             PageSize = filter.Size
         };
 
-        return Result.Success<PagedResult<ProveedorDto>, DomainError>(pagedResult);
+        return pagedResult;
     }
 
     /// <inheritdoc />
@@ -83,32 +83,32 @@ public class ProveedorService(
         ProveedorDto? cached = await cacheService.GetAsync<ProveedorDto>(cacheKey);
 
         if (cached is not null) {
-            return Result.Success<ProveedorDto, DomainError>(cached);
+            return cached;
         }
 
         Proveedor? proveedor = await repository.FindByIdAsync(codigo);
 
         if (proveedor is null) {
-            return Result.Failure<ProveedorDto, DomainError>(ProveedorError.NotFound(codigo));
+            return ProveedorError.NotFound(codigo);
         }
 
         ProveedorDto dto = proveedor.ToDto();
-        return Result.Success<ProveedorDto, DomainError>(dto)
-            .Tap(_ => AñadirCache(cacheKey, dto));
+        AñadirCache(cacheKey, dto);
+        return dto;
     }
 
     /// <inheritdoc />
     public async Task<Result<ProveedorDto, DomainError>> CreateAsync(ProveedorRequestDto dto) {
         logger.LogInformation("Creando proveedor: {Nombre}", dto.Nombre);
 
-        UnitResult<DomainError> validationResult = await ValidateAsync(dto);
-        if (validationResult.IsFailure) {
-            return Result.Failure<ProveedorDto, DomainError>(validationResult.Error);
+        Result<bool, DomainError> validationResult = await ValidateAsync(dto);
+        if (validationResult is DomainError validationError) {
+            return validationError;
         }
 
         Result<bool, DomainError> duplicateCheck = await CheckDuplicados(dto, null);
-        if (duplicateCheck.IsFailure) {
-            return Result.Failure<ProveedorDto, DomainError>(duplicateCheck.Error);
+        if (duplicateCheck is DomainError duplicateError) {
+            return duplicateError;
         }
 
         try {
@@ -117,11 +117,11 @@ public class ProveedorService(
 
             await InvalidarCacheAsync($"proveedores:{result.Codigo}");
 
-            return Result.Success<ProveedorDto, DomainError>(result);
+            return result;
         } catch (DbUpdateException ex) {
             // Colisión del índice único (nombre o código aleatorio ya existente).
             logger.LogWarning(ex, "Conflicto de unicidad al crear proveedor: {Nombre}", dto.Nombre);
-            return Result.Failure<ProveedorDto, DomainError>(ProveedorError.CodigoDuplicado(dto.Codigo ?? dto.Nombre));
+            return ProveedorError.CodigoDuplicado(dto.Codigo ?? dto.Nombre);
         }
     }
 
@@ -129,19 +129,19 @@ public class ProveedorService(
     public async Task<Result<ProveedorDto, DomainError>> UpdateAsync(string codigo, ProveedorRequestDto dto) {
         logger.LogInformation("Actualizando proveedor: {Codigo}", codigo);
 
-        UnitResult<DomainError> validationResult = await ValidateAsync(dto);
-        if (validationResult.IsFailure) {
-            return Result.Failure<ProveedorDto, DomainError>(validationResult.Error);
+        Result<bool, DomainError> validationResult = await ValidateAsync(dto);
+        if (validationResult is DomainError validationError) {
+            return validationError;
         }
 
         Proveedor? proveedor = await repository.FindByIdAsync(codigo);
         if (proveedor is null) {
-            return Result.Failure<ProveedorDto, DomainError>(ProveedorError.NotFound(codigo));
+            return ProveedorError.NotFound(codigo);
         }
 
         Result<bool, DomainError> duplicateCheck = await CheckDuplicados(dto, codigo);
-        if (duplicateCheck.IsFailure) {
-            return Result.Failure<ProveedorDto, DomainError>(duplicateCheck.Error);
+        if (duplicateCheck is DomainError duplicateError) {
+            return duplicateError;
         }
 
         dto.UpdateEntity(proveedor);
@@ -164,21 +164,21 @@ public class ProveedorService(
         }
         ProductoService.InvalidatePagedCache();
 
-        return Result.Success<ProveedorDto, DomainError>(result);
+        return result;
     }
 
     /// <inheritdoc />
-    public async Task<UnitResult<DomainError>> DeleteAsync(string codigo) {
+    public async Task<Result<bool, DomainError>> DeleteAsync(string codigo) {
         logger.LogInformation("Eliminando proveedor: {Codigo}", codigo);
 
         Proveedor? proveedor = await repository.FindByIdAsync(codigo);
         if (proveedor is null) {
-            return UnitResult.Failure<DomainError>(ProveedorError.NotFound(codigo));
+            return ProveedorError.NotFound(codigo);
         }
 
         int productosCount = await repository.CountProductosAsync(codigo);
         if (productosCount > 0) {
-            return UnitResult.Failure<DomainError>(ProveedorError.TieneProductos(codigo, productosCount));
+            return ProveedorError.TieneProductos(codigo, productosCount);
         }
 
         await repository.DeleteAsync(codigo);
@@ -186,7 +186,7 @@ public class ProveedorService(
 
         await InvalidarCacheAsync($"proveedores:{codigo}");
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 
     private void AñadirCache<T>(string key, T value) {
@@ -213,7 +213,7 @@ public class ProveedorService(
         }
     }
 
-    private async Task<UnitResult<DomainError>> ValidateAsync(ProveedorRequestDto dto) {
+    private async Task<Result<bool, DomainError>> ValidateAsync(ProveedorRequestDto dto) {
         ValidationResult validationResult = await proveedorValidator.ValidateAsync(dto);
 
         if (!validationResult.IsValid) {
@@ -221,25 +221,25 @@ public class ProveedorService(
                 .GroupBy(e => e.PropertyName)
                 .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
 
-            return UnitResult.Failure<DomainError>(ProveedorError.ValidacionConCampos(errors));
+            return ProveedorError.ValidacionConCampos(errors);
         }
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 
     private async Task<Result<bool, DomainError>> CheckDuplicados(ProveedorRequestDto dto, string? excludeCodigo) {
         if (!string.IsNullOrWhiteSpace(dto.Codigo) && dto.Codigo != excludeCodigo) {
             bool codigoExiste = await repository.ExistsByIdAsync(dto.Codigo);
             if (codigoExiste) {
-                return Result.Failure<bool, DomainError>(ProveedorError.CodigoDuplicado(dto.Codigo));
+                return ProveedorError.CodigoDuplicado(dto.Codigo);
             }
         }
 
         bool nombreExiste = await repository.ExistsByNombreAsync(dto.Nombre, excludeCodigo);
         if (nombreExiste) {
-            return Result.Failure<bool, DomainError>(ProveedorError.NombreDuplicado(dto.Nombre));
+            return ProveedorError.NombreDuplicado(dto.Nombre);
         }
 
-        return Result.Success<bool, DomainError>(true);
+        return true;
     }
 }

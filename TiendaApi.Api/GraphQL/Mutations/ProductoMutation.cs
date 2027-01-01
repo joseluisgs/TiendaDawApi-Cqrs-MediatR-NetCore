@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using HotChocolate.Authorization;
 using MediatR;
 using TiendaApi.Api.Dtos.Productos;
@@ -42,11 +42,10 @@ public class ProductoMutation {
         };
 
         Result<ProductoDto, DomainError> result = await mediator.Send(new CreateProductoCommand(dto), ct);
-        if (result.IsFailure) {
-            throw new Exception(result.Error.Message);
-        }
-
-        return result.Value;
+        return result switch {
+            ProductoDto producto => producto,
+            DomainError error => throw new Exception(error.Message)
+        };
     }
 
     /// <summary>
@@ -73,11 +72,10 @@ public class ProductoMutation {
         };
 
         Result<ProductoDto, DomainError> result = await mediator.Send(new UpdateProductoPartialCommand(id, patch), ct);
-        if (result.IsFailure) {
-            throw new Exception(result.Error.Message);
-        }
-
-        return result.Value;
+        return result switch {
+            ProductoDto producto => producto,
+            DomainError error => throw new Exception(error.Message)
+        };
     }
 
     /// <summary>Elimina un producto (soft delete).</summary>
@@ -86,9 +84,9 @@ public class ProductoMutation {
         long id,
         [Service] IMediator mediator,
         CancellationToken ct = default) {
-        UnitResult<DomainError> result = await mediator.Send(new DeleteProductoCommand(id), ct);
-        if (result.IsFailure) {
-            throw new Exception(result.Error.Message);
+        Result<bool, DomainError> result = await mediator.Send(new DeleteProductoCommand(id), ct);
+        if (result is DomainError error) {
+            throw new Exception(error.Message);
         }
 
         return true;

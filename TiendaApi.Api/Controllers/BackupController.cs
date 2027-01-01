@@ -1,5 +1,5 @@
 using Asp.Versioning;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
@@ -65,14 +65,14 @@ public class BackupController(
         }
 
         try {
-            UnitResult<DomainError> resultado =
+            Result<bool, DomainError> resultado =
                 await service.ExportarAsync(Response.Body, formato, lista, incluirBorrados);
 
-            if (resultado.IsFailure) {
+            if (resultado is DomainError error) {
                 // El formato y las entidades se validan antes de escribir: el error
                 // todavia se puede devolver como 400 con el shape de dominio.
                 Response.ContentType = null;
-                return BadRequest(new { message = resultado.Error.Message });
+                return BadRequest(new { message = error.Message });
             }
 
             await Response.Body.FlushAsync();
@@ -124,10 +124,10 @@ public class BackupController(
         Result<ImportReportDto, DomainError> resultado = await service.ImportarAsync(
             contenido, formatoEfectivo, ParsearEntidades(entidades), dryRun);
 
-        return resultado.Match(
-            informe => informe,
-            error => error.ToHttpResult<ImportReportDto>()
-        );
+        return resultado switch {
+            ImportReportDto informe => informe,
+            DomainError error => error.ToHttpResult<ImportReportDto>()
+        };
     }
 
     /// <summary>
@@ -141,10 +141,10 @@ public class BackupController(
     public async Task<ActionResult<CatalogoFormatosDto>> Formatos() {
         Result<CatalogoFormatosDto, DomainError> resultado = await service.ObtenerFormatosAsync();
 
-        return resultado.Match(
-            catalogo => catalogo,
-            error => error.ToHttpResult<CatalogoFormatosDto>()
-        );
+        return resultado switch {
+            CatalogoFormatosDto catalogo => catalogo,
+            DomainError error => error.ToHttpResult<CatalogoFormatosDto>()
+        };
     }
 
     /// <summary>Divide la query de entidades y la pasa a minúsculas.</summary>

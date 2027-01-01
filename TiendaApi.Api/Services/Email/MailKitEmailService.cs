@@ -30,7 +30,7 @@ public class MailKitEmailService(
 
     /// <summary>
     ///     Envía un email inmediatamente usando SMTP.
-    ///     Devuelve: UnitResult.Success | UnitResult.Failure(Validation/Internal)
+    ///     Devuelve: true (éxito) o error Validation/Internal
     /// </summary>
     public async Task SendEmailAsync(EmailMessage message) {
         try {
@@ -73,7 +73,7 @@ public class MailKitEmailService(
     /// <summary>
     ///     Encola un email para procesamiento en segundo plano.
     ///     Operación no bloqueante que añade al canal.
-    ///     Devuelve: UnitResult.Success | UnitResult.Failure(Internal)
+    ///     Devuelve: true (éxito) o error Internal
     /// </summary>
     public async Task EnqueueEmailAsync(EmailMessage message) {
         try {

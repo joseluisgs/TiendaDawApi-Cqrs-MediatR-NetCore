@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Moq;
 using TiendaApi.Api.Dtos.Pedidos;
@@ -20,8 +20,11 @@ public class GetMyPedidosQueryHandlerTests {
         Result<IEnumerable<PedidoDto>, DomainError> result =
             await handler.Handle(new GetMyPedidosQuery(1), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().HaveCount(1);
+        var x = result switch {
+            IEnumerable<PedidoDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        x.Should().HaveCount(1);
     }
 
     [Test]
@@ -33,7 +36,10 @@ public class GetMyPedidosQueryHandlerTests {
         Result<IEnumerable<PedidoDto>, DomainError> result =
             await handler.Handle(new GetMyPedidosQuery(1), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        var x = result switch {
+            IEnumerable<PedidoDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        x.Should().BeEmpty();
     }
 }

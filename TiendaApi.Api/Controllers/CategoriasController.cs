@@ -1,5 +1,5 @@
 using Asp.Versioning;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -62,17 +62,20 @@ public class CategoriasController(IMediator mediator) : ControllerBase {
 
         Result<PagedResult<CategoriaDto>, DomainError> resultado =
             await mediator.Send(new GetAllCategoriasQuery(filter));
-        return resultado.Match(
-            categorias => {
-                // ETag lo gestiona OutputCache ([OutputCache] attribute)
-                string linkHeader = PaginationLinksHelper.CreateLinkHeader(categorias, Request, sortBy, direction);
-                if (!string.IsNullOrEmpty(linkHeader)) {
-                    Response.Headers.Append("Link", linkHeader);
-                }
+        if (resultado is not PagedResult<CategoriaDto> categorias) {
+            return resultado is DomainError error
+                ? error.ToHttpResult<PagedResult<CategoriaDto>>()
+                : new ObjectResult(new { message = "Error interno" })
+                    { StatusCode = StatusCodes.Status500InternalServerError };
+        }
 
-                return categorias;
-            },
-            error => error.ToHttpResult<PagedResult<CategoriaDto>>());
+        // ETag lo gestiona OutputCache ([OutputCache] attribute)
+        string linkHeader = PaginationLinksHelper.CreateLinkHeader(categorias, Request, sortBy, direction);
+        if (!string.IsNullOrEmpty(linkHeader)) {
+            Response.Headers.Append("Link", linkHeader);
+        }
+
+        return categorias;
     }
 
     /// <summary>
@@ -86,9 +89,10 @@ public class CategoriasController(IMediator mediator) : ControllerBase {
     [AllowAnonymous]
     public async Task<ActionResult<CategoriaDto>> GetById(long id) {
         Result<CategoriaDto, DomainError> resultado = await mediator.Send(new GetCategoriaByIdQuery(id));
-        return resultado.Match(
-            categoria => categoria,
-            error => error.ToHttpResult<CategoriaDto>());
+        return resultado switch {
+            CategoriaDto categoria => categoria,
+            DomainError error => error.ToHttpResult<CategoriaDto>()
+        };
     }
 
     /// <summary>
@@ -104,9 +108,10 @@ public class CategoriasController(IMediator mediator) : ControllerBase {
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<CategoriaDto>> Create([FromBody] CategoriaRequestDto dto) {
         Result<CategoriaDto, DomainError> resultado = await mediator.Send(new CreateCategoriaCommand(dto));
-        return resultado.Match(
-            categoria => CreatedAtAction(nameof(GetById), new { id = categoria.Id }, categoria),
-            error => error.ToHttpResult<CategoriaDto>());
+        return resultado switch {
+            CategoriaDto categoria => CreatedAtAction(nameof(GetById), new { id = categoria.Id }, categoria),
+            DomainError error => error.ToHttpResult<CategoriaDto>()
+        };
     }
 
     /// <summary>
@@ -124,9 +129,10 @@ public class CategoriasController(IMediator mediator) : ControllerBase {
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<CategoriaDto>> Update(long id, [FromBody] CategoriaRequestDto dto) {
         Result<CategoriaDto, DomainError> resultado = await mediator.Send(new UpdateCategoriaCommand(id, dto));
-        return resultado.Match(
-            categoria => categoria,
-            error => error.ToHttpResult<CategoriaDto>());
+        return resultado switch {
+            CategoriaDto categoria => categoria,
+            DomainError error => error.ToHttpResult<CategoriaDto>()
+        };
     }
 
     /// <summary>
@@ -141,19 +147,18 @@ public class CategoriasController(IMediator mediator) : ControllerBase {
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult> Delete(long id) {
-        UnitResult<DomainError> resultado = await mediator.Send(new DeleteCategoriaCommand(id));
-        if (resultado.IsSuccess) {
-            return NoContent();
-        }
-
-        DomainError error = resultado.Error;
-        return error switch {
-            NotFoundError => NotFound(new { message = error.Message }),
-            ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
-            // Regla de negocio (p.ej. categoría con productos asociados): 422 como
-            // en el resto de controladores (ToHttpResult) y en la api normal.
-            BusinessRuleError => StatusCode(StatusCodes.Status422UnprocessableEntity, new { message = error.Message }),
-            _ => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+        Result<bool, DomainError> resultado = await mediator.Send(new DeleteCategoriaCommand(id));
+        return resultado switch {
+            bool => NoContent(),
+            DomainError error => error switch {
+                NotFoundError => NotFound(new { message = error.Message }),
+                ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
+                // Regla de negocio (p.ej. categoría con productos asociados): 422 como
+                // en el resto de controladores (ToHttpResult) y en la api normal.
+                BusinessRuleError => StatusCode(StatusCodes.Status422UnprocessableEntity, new { message = error.Message }),
+                ValidationError or ConflictError or UnauthorizedError or InternalError =>
+                    StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+            }
         };
     }
 }

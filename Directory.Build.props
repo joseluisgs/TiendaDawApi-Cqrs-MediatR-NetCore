@@ -1,12 +1,16 @@
 <Project>
     <!--
-      Props de compilación comunes a todos los proyectos del repo (P1 · PLAN-MEJORAS-24).
+      Props de compilación comunes a todos los proyectos del repo.
       Los proyectos pueden sobreescribir (p. ej. ClientBlazor.Tests/E2E fijan TreatWarningsAsErrors=false).
     -->
     <PropertyGroup>
-        <LangVersion>14</LangVersion>
+        <LangVersion>15</LangVersion>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <!-- .NET 11 · Runtime Async (UD02 §7.8): optimización del propio runtime
+             para código asincrónico; sustituye la máquina de estados del
+             compilador por una más ligera. Sin EnablePreviewFeatures en net11.0. -->
+        <Features>$(Features);runtime-async=on</Features>
     </PropertyGroup>
 </Project>

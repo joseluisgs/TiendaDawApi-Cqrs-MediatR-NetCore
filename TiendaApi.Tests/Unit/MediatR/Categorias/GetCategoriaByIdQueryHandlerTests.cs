@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Moq;
@@ -30,8 +30,11 @@ public class GetCategoriaByIdQueryHandlerTests {
         Result<CategoriaDto, DomainError> result =
             await handler.Handle(new GetCategoriaByIdQuery(1), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Nombre.Should().Be("Electrónica");
+        var x = result switch {
+            CategoriaDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        x.Nombre.Should().Be("Electrónica");
     }
 
     [Test]
@@ -46,6 +49,6 @@ public class GetCategoriaByIdQueryHandlerTests {
         Result<CategoriaDto, DomainError> result =
             await handler.Handle(new GetCategoriaByIdQuery(999), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

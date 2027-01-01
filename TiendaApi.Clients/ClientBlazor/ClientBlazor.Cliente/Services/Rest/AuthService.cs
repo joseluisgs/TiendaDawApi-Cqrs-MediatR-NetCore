@@ -5,7 +5,7 @@ using ClientBlazor.Cliente.DTOs.Auth;
 using ClientBlazor.Cliente.Clients;
 using ClientBlazor.Cliente.Infrastructures;
 using ClientBlazor.Cliente.Services.Storage;
-using CSharpFunctionalExtensions;
+using ClientBlazor.Cliente.Results;
 using Refit;
 using System.Net;
 
@@ -34,15 +34,15 @@ public class AuthService(
             await storage.SaveAuthSessionAsync(authStore.GetState());
 
             notificationStore.Success($"Bienvenido de nuevo, {response.User.Username}!", "Login Correcto");
-            return Result.Success<AuthResponseDto, DomainError>(response);
+            return response;
         } catch (ApiException ex) {
             var error = MapExceptionToDomainError(ex);
             notificationStore.Error(error.Message, "Error de Autenticación");
-            return Result.Failure<AuthResponseDto, DomainError>(error);
+            return error;
         } catch (DomainError dex) {
-            return Result.Failure<AuthResponseDto, DomainError>(dex);
+            return dex;
         } catch (Exception) {
-            return Result.Failure<AuthResponseDto, DomainError>(GeneralErrors.Unexpected);
+            return GeneralErrors.Unexpected;
         }
     }
 

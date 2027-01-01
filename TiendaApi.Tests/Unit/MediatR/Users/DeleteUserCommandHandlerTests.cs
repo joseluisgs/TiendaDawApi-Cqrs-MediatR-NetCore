@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Moq;
 using TiendaApi.Api.Errors;
@@ -18,9 +18,9 @@ public class DeleteUserCommandHandlerTests {
         var cacheService = new Mock<ICacheService>();
         var handler = new DeleteUserCommandHandler(repository.Object, cacheService.Object);
 
-        UnitResult<DomainError> result = await handler.Handle(new DeleteUserCommand(1), CancellationToken.None);
+        Result<bool, DomainError> result = await handler.Handle(new DeleteUserCommand(1), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -30,9 +30,9 @@ public class DeleteUserCommandHandlerTests {
         var cacheService = new Mock<ICacheService>();
         var handler = new DeleteUserCommandHandler(repository.Object, cacheService.Object);
 
-        UnitResult<DomainError> result = await handler.Handle(new DeleteUserCommand(999), CancellationToken.None);
+        Result<bool, DomainError> result = await handler.Handle(new DeleteUserCommand(999), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]

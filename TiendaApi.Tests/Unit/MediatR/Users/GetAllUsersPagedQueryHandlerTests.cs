@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Moq;
@@ -37,8 +37,11 @@ public class GetAllUsersPagedQueryHandlerTests {
         Result<PagedResult<UserDto>, DomainError> result =
             await handler.Handle(new GetAllUsersPagedQuery(filter), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().HaveCount(2);
+        var x = result switch {
+            PagedResult<UserDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        x.Items.Should().HaveCount(2);
     }
 
     [Test]
@@ -55,8 +58,11 @@ public class GetAllUsersPagedQueryHandlerTests {
         Result<PagedResult<UserDto>, DomainError> result =
             await handler.Handle(new GetAllUsersPagedQuery(filter), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().BeEmpty();
+        var x = result switch {
+            PagedResult<UserDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        x.Items.Should().BeEmpty();
     }
 
     [Test]

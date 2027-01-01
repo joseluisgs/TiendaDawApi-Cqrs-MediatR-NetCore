@@ -154,7 +154,7 @@ public record CreateProductoCommand(ProductoRequestDto Dto)
 
 // ✅ CORRECTO: Command que solo confirma éxito/fracaso
 public record DeleteProductoCommand(long Id)
-    : IRequest<UnitResult<DomainError>>;  // No hay datos que devolver
+    : IRequest<Result<bool, DomainError>>;  // true = completado; false = resultado negativo, no un error
 ```
 
 > 🎓 **En una frase:** "Los commands devuelven *qué pasó*, no *qué hay*."
@@ -332,9 +332,11 @@ public class GetProductoByIdQueryHandler(
         
         var producto = await repository.FindByIdAsync(request.Id);
         
-        return producto is null
-            ? Result.Failure<ProductoDto, DomainError>(ProductoError.NotFound(request.Id))
-            : Result.Success<ProductoDto, DomainError>(producto.ToDto());
+        // Guarda: si no existe, devolvemos el error de dominio
+        if (producto is null)
+            return ProductoError.NotFound(request.Id);
+        
+        return producto.ToDto();
     }
 }
 ```
@@ -382,7 +384,7 @@ public class GetAllProductosQueryHandler(
         // Intentar obtener de cache
         var cached = await cache.GetAsync<PagedResult<ProductoDto>>(cacheKey);
         if (cached is not null)
-            return Result.Success<PagedResult<ProductoDto>, DomainError>(cached);
+            return cached;
         
         // Query a base de datos con filtros
         var productos = await repository.GetAllAsync(request.Filter);
@@ -390,7 +392,7 @@ public class GetAllProductosQueryHandler(
         // Guardar en cache
         await cache.SetAsync(cacheKey, productos, TimeSpan.FromMinutes(5));
         
-        return Result.Success<PagedResult<ProductoDto>, DomainError>(productos);
+        return productos;
     }
 }
 ```
@@ -424,8 +426,8 @@ sequenceDiagram
         Handler->>Cache: SetAsync("producto:5", producto)
     end
     
-    Handler-->>MediatR: Result.Success(productoDto)
-    MediatR-->>Controller: Result.Success(productoDto)
+    Handler-->>MediatR: productoDto (éxito)
+    MediatR-->>Controller: productoDto (éxito)
     Controller-->>Client: 200 OK {productoDto}
 ```
 
@@ -463,16 +465,14 @@ public class CreateProductoCommandHandler(
                 .GroupBy(e => e.PropertyName)
                 .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
             
-            return Result.Failure<ProductoDto, DomainError>(
-                ProductoError.ValidacionConCampos(errores));
+            return ProductoError.ValidacionConCampos(errores);
         }
         
         // Paso 2: Verificar reglas de negocio
         var existente = await repository.ExistsByNombreAsync(request.Dto.Nombre);
         if (existente)
         {
-            return Result.Failure<ProductoDto, DomainError>(
-                ProductoError.NombreDuplicado(request.Dto.Nombre));
+            return ProductoError.NombreDuplicado(request.Dto.Nombre);
         }
         
         // Paso 3: Ejecutar la operación
@@ -485,7 +485,7 @@ public class CreateProductoCommandHandler(
         logger.LogInformation("Producto creado: {Nombre}", saved.Nombre);
         
         // Paso 5: Retornar resultado
-return Result.Success<ProductoDto, DomainError>(saved.ToDto());
+return saved.ToDto();
     }
 }
 ```
@@ -776,7 +776,7 @@ sequenceDiagram
         MediatR->>CmdHandler: Handle(CreateProductoCommand)
         CmdHandler->>DB: INSERT producto
         DB-->>CmdHandler: producto creado
-        CmdHandler-->>MediatR: Result.Success(producto)
+        CmdHandler-->>MediatR: producto (éxito)
     end
 
     rect rgb(200, 240, 255)
@@ -796,7 +796,7 @@ sequenceDiagram
         end
     end
 
-    MediatR-->>Controller: Result.Success
+    MediatR-->>Controller: productoDto (éxito)
     Controller-->>Client: 201 Created
 
     Note over Client: El email, signalR y cache\nllegan DESPUá‰S
@@ -940,8 +940,8 @@ sequenceDiagram
     Handler->>Validator: ValidateAsync(dto)
     alt Inválido
         Validator-->>Handler: Errores de validación
-        Handler-->>MediatR: Result.Failure(ValidationError)
-        MediatR-->>Controller: Result.Failure
+        Handler-->>MediatR: ValidationError (fallo)
+        MediatR-->>Controller: ValidationError (fallo)
         Controller-->>Client: 400 Bad Request
     else Válido
         Note over Handler: FASE 2: Lógica de negocio
@@ -957,8 +957,8 @@ sequenceDiagram
         MediatR->>Notif: SignalRHandler.Handle()
         end
         
-        Handler-->>MediatR: Result.Success(productoDto)
-        MediatR-->>Controller: Result.Success
+        Handler-->>MediatR: productoDto (éxito)
+        MediatR-->>Controller: productoDto (éxito)
         Controller-->>Client: 201 Created {productoDto}
     end
 ```
@@ -1028,10 +1028,11 @@ public class ProductosController(IMediator mediator) : ControllerBase
         // Solo envía el comando, no conoce el handler
         var result = await mediator.Send(new CreateProductoCommand(dto));
         
-        return result.Match(
-            onSuccess: p => CreatedAtAction(nameof(GetById), new { id = p.Id }, p),
-            onFailure: e => e.ToHttpResult<ProductoDto>()
-        );
+        return result switch
+        {
+            ProductoDto p => CreatedAtAction(nameof(GetById), new { id = p.Id }, p),
+            DomainError e => e.ToHttpResult<ProductoDto>()
+        };
     }
 }
 ```
@@ -1050,7 +1051,7 @@ public async Task Create_ValidData_ReturnsCreated()
     // Configurar el mock para retornar éxito
     mockMediator
         .Setup(m => m.Send(It.IsAny<CreateProductoCommand>(), It.IsAny<CancellationToken>()))
-        .ReturnsAsync(Result.Success<ProductoDto, DomainError>(new ProductoDto { Id = 1 }));
+        .ReturnsAsync(new ProductoDto { Id = 1 });  // conversión implícita al union type
     
     // Act
     var result = await controller.Create(new ProductoRequestDto { Nombre = "Test" });
@@ -1178,7 +1179,7 @@ MediatR/
 Los handlers de MediatR trabajan perfectamente con el Patrón Result que aprendimos en el capítulo anterior. Esta combinación es poderosa porque:
 
 1. El handler puede retornar éxito o fracaso de forma explícita
-2. El controlador puede usar `Match` para convertir el resultado en respuestas HTTP
+2. El controlador puede usar un `switch` exhaustivo sobre el union type para convertir el resultado en respuestas HTTP
 3. Los errores están tipados y son fáciles de manejar
 
 ### Handler con Result
@@ -1194,15 +1195,16 @@ public class GetProductoByIdQueryHandler(
     {
         var producto = await repository.FindByIdAsync(request.Id);
         
-        // Retorna Success o Failure explícitamente
-        return producto is null
-            ? Result.Failure<ProductoDto, DomainError>(ProductoError.NotFound(request.Id))
-            : Result.Success<ProductoDto, DomainError>(producto.ToDto());
+        // Retorna el valor o el error explícitamente (conversión implícita)
+        if (producto is null)
+            return ProductoError.NotFound(request.Id);
+        
+        return producto.ToDto();
     }
 }
 ```
 
-### Controller con Match
+### Controller con switch sobre el resultado
 
 ```csharp
 public class ProductosController(IMediator mediator) : ControllerBase
@@ -1212,11 +1214,12 @@ public class ProductosController(IMediator mediator) : ControllerBase
     {
         var resultado = await mediator.Send(new GetProductoByIdQuery(id));
         
-        // Match convierte Result a ActionResult<ProductoDto>
-        return resultado.Match(
-            onSuccess: producto => producto,
-            onFailure: error => error.ToHttpResult<ProductoDto>()
-        );
+        // El switch convierte el union type a ActionResult<ProductoDto>
+        return resultado switch
+        {
+            ProductoDto producto => producto,
+            DomainError error => error.ToHttpResult<ProductoDto>()
+        };
     }
 }
 ```
@@ -1228,7 +1231,7 @@ flowchart TB
     subgraph "Tipos de retorno posibles"
         A["Query Handler\n→ Result<T, DomainError>"] 
         B["Command Handler (con retorno)\n→ Result<T, DomainError>"]
-        C["Command Handler (sin retorno)\n→ UnitResult<DomainError>"]
+        C["Command Handler (solo confirmación)\n→ Result<bool, DomainError>"]
         D["Handler simple\n→ Unit (void)"]
     end
     
@@ -1288,8 +1291,7 @@ public class CreateProductoCommandHandler(
                 .GroupBy(e => e.PropertyName)
                 .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
                 
-            return Result.Failure<ProductoDto, DomainError>(
-                ProductoError.ValidacionConCampos(errores));
+            return ProductoError.ValidacionConCampos(errores);
         }
         
         // Continuar con la lógica...
