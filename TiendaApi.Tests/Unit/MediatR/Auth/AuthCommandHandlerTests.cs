@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Moq;
 using TiendaApi.Api.Dtos.Usuarios;
@@ -20,14 +20,14 @@ public class AuthCommandHandlerTests {
         var response = new AuthResponseDto("token-fake-123", userDto);
 
         authService.Setup(s => s.SignUpAsync(dto))
-            .ReturnsAsync(Result.Success<AuthResponseDto, DomainError>(response));
+            .ReturnsAsync(response);
 
         var handler = new SignUpCommandHandler(authService.Object);
 
         Result<AuthResponseDto, DomainError> result =
             await handler.Handle(new SignUpCommand(dto), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
         authService.Verify(s => s.SignUpAsync(dto), Times.Once);
     }
 
@@ -40,14 +40,14 @@ public class AuthCommandHandlerTests {
         var response = new AuthResponseDto("token-fake-123", userDto);
 
         authService.Setup(s => s.SignInAsync(dto))
-            .ReturnsAsync(Result.Success<AuthResponseDto, DomainError>(response));
+            .ReturnsAsync(response);
 
         var handler = new SignInCommandHandler(authService.Object);
 
         Result<AuthResponseDto, DomainError> result =
             await handler.Handle(new SignInCommand(dto), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
         authService.Verify(s => s.SignInAsync(dto), Times.Once);
     }
 }

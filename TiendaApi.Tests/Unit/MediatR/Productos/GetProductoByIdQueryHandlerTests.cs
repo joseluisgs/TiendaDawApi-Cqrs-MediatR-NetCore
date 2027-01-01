@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Moq;
 using TiendaApi.Api.Dtos.Productos;
@@ -29,9 +29,12 @@ public class GetProductoByIdQueryHandlerTests {
         Result<ProductoDto, DomainError> result =
             await handler.Handle(new GetProductoByIdQuery(1), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Id.Should().Be(1);
-        result.Value.Nombre.Should().Be("Laptop");
+        var producto = result switch {
+            ProductoDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        producto.Id.Should().Be(1);
+        producto.Nombre.Should().Be("Laptop");
     }
 
     [Test]
@@ -44,8 +47,9 @@ public class GetProductoByIdQueryHandlerTests {
         Result<ProductoDto, DomainError> result =
             await handler.Handle(new GetProductoByIdQuery(99), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<NotFoundError>();
-        result.Error.Message.Should().Be(ProductoError.NotFound(99).Message);
+        if (result is not DomainError error)
+            throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<NotFoundError>();
+        error.Message.Should().Be(ProductoError.NotFound(99).Message);
     }
 }

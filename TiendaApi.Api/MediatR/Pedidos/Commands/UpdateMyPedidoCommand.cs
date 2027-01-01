@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.OutputCaching;
 using TiendaApi.Api.Dtos.Pedidos;
@@ -32,16 +32,16 @@ public class UpdateMyPedidoCommandHandler(
         UpdateMyPedidoCommand request, CancellationToken cancellationToken) {
         Pedido? pedido = await repository.FindByIdAsync(request.Id);
         if (pedido is null) {
-            return Result.Failure<PedidoDto, DomainError>(PedidoError.NotFound(request.Id));
+            return PedidoError.NotFound(request.Id);
         }
 
         if (pedido.UserId != request.UserId) {
-            return Result.Failure<PedidoDto, DomainError>(PedidoError.NoPropietario(request.UserId, request.Id));
+            return PedidoError.NoPropietario(request.UserId, request.Id);
         }
 
         if (pedido.Estado != PedidoEstado.PENDIENTE) {
-            return Result.Failure<PedidoDto, DomainError>(PedidoError.Validacion(
-                $"No se puede actualizar un pedido en estado {pedido.Estado}. Solo se permiten pedidos en estado PENDIENTE."));
+            return PedidoError.Validacion(
+                $"No se puede actualizar un pedido en estado {pedido.Estado}. Solo se permiten pedidos en estado PENDIENTE.");
         }
 
         if (!string.IsNullOrWhiteSpace(request.Dto.DireccionEnvio)) {
@@ -58,6 +58,6 @@ public class UpdateMyPedidoCommandHandler(
         // publicaba nada y la actualización propia no llegaba a ningún canal.
         await mediator.Publish(new PedidoActualizadoNotification(dto), cancellationToken);
 
-        return Result.Success<PedidoDto, DomainError>(dto);
+        return dto;
     }
 }

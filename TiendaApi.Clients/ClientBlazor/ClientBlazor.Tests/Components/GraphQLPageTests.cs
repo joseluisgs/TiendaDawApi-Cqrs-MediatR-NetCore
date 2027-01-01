@@ -8,7 +8,7 @@ using Moq;
 using NUnit.Framework;
 using Microsoft.Extensions.DependencyInjection;
 using FluentAssertions;
-using CSharpFunctionalExtensions;
+using ClientBlazor.Cliente.Results;
 
 namespace ClientBlazor.Tests.Components;
 
@@ -60,7 +60,7 @@ public class GraphQLPageTests {
     public async Task Clicking_Execute_Should_Call_Service() {
         // Arrange
         _gqlServiceMock.Setup(s => s.ExecuteQueryAsync<object>(It.IsAny<string>(), It.IsAny<object>()))
-            .ReturnsAsync(Result.Success<object, DomainError>(new { data = "ok" }));
+            .ReturnsAsync(new { data = "ok" });
 
         var cut = _ctx.Render<ClientBlazor.Cliente.Components.Pages.GraphQL>();
 

@@ -1,5 +1,5 @@
 using System.Data;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentValidation;
 using FluentValidation.Results;
 using MediatR;
@@ -51,14 +51,14 @@ public class CreatePedidoCommandHandler(
         CreatePedidoCommand request, CancellationToken cancellationToken) {
         User? user = await userRepository.FindByIdAsync(request.UserId);
         if (user is null || user.IsDeleted) {
-            return Result.Failure<PedidoDto, DomainError>(NotFoundError.FromId(request.UserId, "Usuario"));
+            return NotFoundError.FromId(request.UserId, "Usuario");
         }
 
         ValidationResult validationResult = await pedidoValidator.ValidateAsync(request.Dto, cancellationToken);
         if (!validationResult.IsValid) {
             var errors = validationResult.Errors.GroupBy(e => e.PropertyName)
                 .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
-            return Result.Failure<PedidoDto, DomainError>(PedidoError.ValidacionConCampos(errors));
+            return PedidoError.ValidacionConCampos(errors);
         }
 
         return await ConReintentosDeSerializacionAsync(
@@ -85,7 +85,7 @@ public class CreatePedidoCommandHandler(
             }
         }
 
-        return Result.Failure<PedidoDto, DomainError>(PedidoError.ErrorProcesando());
+        return PedidoError.ErrorProcesando();
     }
 
     private async Task<Result<PedidoDto, DomainError>> CreateWithSerializableTransactionAsync(
@@ -112,18 +112,18 @@ public class CreatePedidoCommandHandler(
                     var itemErrors = itemValidation.Errors.GroupBy(e => e.PropertyName)
                         .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
                     await transaction.RollbackAsync(cancellationToken);
-                    return Result.Failure<PedidoDto, DomainError>(PedidoError.ValidacionConCampos(itemErrors));
+                    return PedidoError.ValidacionConCampos(itemErrors);
                 }
 
                 if (!productosPorId.TryGetValue(itemDto.ProductoId, out Producto? producto)) {
                     await transaction.RollbackAsync(cancellationToken);
-                    return Result.Failure<PedidoDto, DomainError>(PedidoError.ProductoNoEncontrado(itemDto.ProductoId));
+                    return PedidoError.ProductoNoEncontrado(itemDto.ProductoId);
                 }
 
                 if (producto.Stock < itemDto.Cantidad) {
                     await transaction.RollbackAsync(cancellationToken);
-                    return Result.Failure<PedidoDto, DomainError>(
-                        PedidoError.StockInsuficiente(producto.Nombre, producto.Stock, itemDto.Cantidad));
+                    return 
+                        PedidoError.StockInsuficiente(producto.Nombre, producto.Stock, itemDto.Cantidad);
                 }
 
                 producto.Stock -= itemDto.Cantidad;
@@ -160,7 +160,7 @@ public class CreatePedidoCommandHandler(
             await cacheService.RemoveAsync($"pedidos:{pedidoGuardado.Id}");
             await outputCacheStore.EvictByTagAsync("pedidos", cancellationToken);
 
-            return Result.Success<PedidoDto, DomainError>(dto);
+            return dto;
         } catch {
             await transaction.RollbackAsync(cancellationToken);
             throw;

@@ -16,7 +16,6 @@
     <PackageVersion Include="AspNet.Security.OAuth.GitHub" Version="11.0.1" />
     <PackageVersion Include="AutoMapper" Version="16.3.0" />
     <PackageVersion Include="BCrypt.Net-Next" Version="4.2.0" /><PackageVersion Include="CassandraCSharpDriver" Version="3.23.0" />
-    <PackageVersion Include="CSharpFunctionalExtensions" Version="3.7.0" />
     <!-- Security: forzar versión parchada de Pkcs (transitive, vulnerabilidad GHSA-846f-f764-76mx) -->
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.Google" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.MicrosoftAccount" Version="11.0.1" />

@@ -16,7 +16,6 @@
         <!-- Versiones centralizadas en Directory.Packages.props -->
         <PackageReference Include="coverlet.collector"/>
         <PackageReference Include="coverlet.msbuild"/>
-        <PackageReference Include="CSharpFunctionalExtensions"/>
         <PackageReference Include="FluentAssertions"/>
         <PackageReference Include="HotChocolate.AspNetCore"/>
         <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing"/>

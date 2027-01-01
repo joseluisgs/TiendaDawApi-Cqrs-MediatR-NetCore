@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
@@ -34,7 +34,7 @@ public class UpdateCategoriaCommandHandlerTests {
         Result<CategoriaDto, DomainError> result =
             await handler.Handle(new UpdateCategoriaCommand(1, dto), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -56,7 +56,7 @@ public class UpdateCategoriaCommandHandlerTests {
         Result<CategoriaDto, DomainError> result =
             await handler.Handle(new UpdateCategoriaCommand(1, dto), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
         categoria.Nombre.Should().Be("Electrónica");
         categoria.Descripcion.Should().Be("Updated");
     }
@@ -77,7 +77,7 @@ public class UpdateCategoriaCommandHandlerTests {
         Result<CategoriaDto, DomainError> result =
             await handler.Handle(new UpdateCategoriaCommand(999, dto), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -97,6 +97,6 @@ public class UpdateCategoriaCommandHandlerTests {
         Result<CategoriaDto, DomainError> result =
             await handler.Handle(new UpdateCategoriaCommand(1, dto), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Http;
@@ -40,7 +40,7 @@ public class UsersControllerTests {
             PageSize = 10
         };
         _mediator.Setup(m => m.Send(It.IsAny<GetAllUsersPagedQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<PagedResult<UserDto>, DomainError>(response));
+            .ReturnsAsync(response);
 
         ActionResult<PagedResult<UserDto>> result = await _controller.GetAll();
 
@@ -65,8 +65,8 @@ public class UsersControllerTests {
             }
         };
         _mediator.Setup(m => m.Send(It.IsAny<UpdateUserAvatarCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<UserDto, DomainError>(new UserDto(1, "u", "u@test.com", "avatar", "USER",
-                DateTime.UtcNow)));
+            .ReturnsAsync(new UserDto(1, "u", "u@test.com", "avatar", "USER",
+                DateTime.UtcNow));
 
         ActionResult<UserDto> result = await _controller.UpdateMyAvatar(new AvatarUpdateDto { AvatarUrl = "avatar" });
 
@@ -80,7 +80,7 @@ public class UsersControllerTests {
     public async Task GetById_Exitoso_RetornaOkConElUsuario() {
         var usuario = new UserDto(5, "admin", "admin@test.com", "", "ADMIN", DateTime.UtcNow);
         _mediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<UserDto, DomainError>(usuario));
+            .ReturnsAsync(usuario);
 
         ActionResult<UserDto> result = await _controller.GetById(5);
 
@@ -90,7 +90,7 @@ public class UsersControllerTests {
     [Test]
     public async Task GetById_NoExiste_RetornaNotFound() {
         _mediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<UserDto, DomainError>(new NotFoundError("no existe")));
+            .ReturnsAsync(new NotFoundError("no existe"));
 
         ActionResult<UserDto> result = await _controller.GetById(99);
 
@@ -101,7 +101,7 @@ public class UsersControllerTests {
     public async Task Create_Exitoso_Retorna201ConLocation() {
         var usuario = new UserDto(7, "nuevo", "nuevo@test.com", "", "USER", DateTime.UtcNow);
         _mediator.Setup(m => m.Send(It.IsAny<CreateUserCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<UserDto, DomainError>(usuario));
+            .ReturnsAsync(usuario);
 
         var dto = new RegisterDto { Username = "nuevo", Email = "nuevo@test.com", Password = "Password123" };
         ActionResult<UserDto> result = await _controller.Create(dto);
@@ -121,7 +121,7 @@ public class UsersControllerTests {
         };
         var usuario = new UserDto(42, "perfil", "perfil@test.com", "", "USER", DateTime.UtcNow);
         _mediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<UserDto, DomainError>(usuario));
+            .ReturnsAsync(usuario);
 
         ActionResult<UserDto> result = await _controller.GetMyProfile();
 
@@ -148,7 +148,7 @@ public class UsersControllerTests {
     public async Task Update_Exitoso_RetornaOkConElUsuario() {
         var usuario = new UserDto(5, "admin", "admin@test.com", "", "ADMIN", DateTime.UtcNow);
         _mediator.Setup(m => m.Send(It.IsAny<UpdateUserCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<UserDto, DomainError>(usuario));
+            .ReturnsAsync(usuario);
 
         ActionResult<UserDto> result = await _controller.Update(5, new UserUpdateDto());
 
@@ -158,7 +158,7 @@ public class UsersControllerTests {
     [Test]
     public async Task Update_NoExiste_RetornaNotFound() {
         _mediator.Setup(m => m.Send(It.IsAny<UpdateUserCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<UserDto, DomainError>(new NotFoundError("no existe")));
+            .ReturnsAsync(new NotFoundError("no existe"));
 
         ActionResult<UserDto> result = await _controller.Update(99, new UserUpdateDto());
 
@@ -175,7 +175,7 @@ public class UsersControllerTests {
         };
         var usuario = new UserDto(7, "u", "u@test.com", "nuevo.png", "USER", DateTime.UtcNow);
         _mediator.Setup(m => m.Send(It.IsAny<UpdateUserAvatarCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<UserDto, DomainError>(usuario));
+            .ReturnsAsync(usuario);
 
         ActionResult<UserDto> result =
             await _controller.UpdateAvatar(7, new AvatarUpdateDto { AvatarUrl = "nuevo.png" });
@@ -202,7 +202,7 @@ public class UsersControllerTests {
     [Test]
     public async Task Delete_Exitoso_Retorna204() {
         _mediator.Setup(m => m.Send(It.IsAny<DeleteUserCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<DomainError>());
+            .ReturnsAsync(true);
 
         ActionResult result = await _controller.Delete(3);
 
@@ -212,7 +212,7 @@ public class UsersControllerTests {
     [Test]
     public async Task Delete_NoExiste_RetornaNotFound() {
         _mediator.Setup(m => m.Send(It.IsAny<DeleteUserCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(UnitResult.Failure<DomainError>(new NotFoundError("no existe")));
+            .ReturnsAsync(new NotFoundError("no existe"));
 
         ActionResult result = await _controller.Delete(99);
 
@@ -228,7 +228,7 @@ public class UsersControllerTests {
         };
         var usuario = new UserDto(42, "perfil", "perfil@test.com", "", "USER", DateTime.UtcNow);
         _mediator.Setup(m => m.Send(It.IsAny<UpdateUserCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<UserDto, DomainError>(usuario));
+            .ReturnsAsync(usuario);
 
         ActionResult<UserDto> result = await _controller.UpdateMyProfile(new UserUpdateDto());
 
@@ -245,7 +245,7 @@ public class UsersControllerTests {
             }
         };
         _mediator.Setup(m => m.Send(It.IsAny<DeleteUserCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<DomainError>());
+            .ReturnsAsync(true);
 
         ActionResult result = await _controller.DeleteMyProfile();
 

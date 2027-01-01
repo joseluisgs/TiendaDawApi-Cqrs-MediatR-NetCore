@@ -13,12 +13,15 @@ public static class DomainErrorExtensions {
     /// <summary>
     ///     Convierte un error de dominio en su respuesta HTTP equivalente.
     ///     Devuelve <see cref="ActionResult{T}" /> para que los controladores usen el tipo tipado.
+    ///     🎓 Con <c>DomainError</c> <c>closed</c> el switch se escribe SIN
+    ///     rama por defecto (<c>_</c>): todas las hojas van cubiertas y una
+    ///     hoja nueva (CS8509) obliga a darle aquí su código HTTP.
     /// </summary>
     /// <param name="error">Error de dominio tipado.</param>
     /// <returns>
     ///     404 <c>NotFoundError</c> · 400 <c>ValidationError</c> (+ <c>errors</c> por campo) ·
     ///     409 <c>ConflictError</c> · 422 <c>BusinessRuleError</c> · 401 <c>UnauthorizedError</c> ·
-    ///     403 <c>ForbiddenError</c> · 500 <c>InternalError</c>/desconocidos.
+    ///     403 <c>ForbiddenError</c> · 500 <c>InternalError</c>.
     /// </returns>
     public static ActionResult<T> ToHttpResult<T>(this DomainError error) {
         return error switch {
@@ -33,7 +36,7 @@ public static class DomainErrorExtensions {
             UnauthorizedError e => new UnauthorizedObjectResult(new { message = e.Message }),
             ForbiddenError e => new ObjectResult(new { message = e.Message })
                 { StatusCode = StatusCodes.Status403Forbidden },
-            _ => new ObjectResult(new { message = error.Message })
+            InternalError e => new ObjectResult(new { message = e.Message })
                 { StatusCode = StatusCodes.Status500InternalServerError }
         };
     }

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Serilog;
 using TiendaApi.Api.Dtos.Categorias;
@@ -34,12 +34,12 @@ public class GetCategoriaByIdQueryHandler(
         string cacheKey = $"categorias:{request.Id}";
         CategoriaDto? cached = await cacheService.GetAsync<CategoriaDto>(cacheKey);
         if (cached is not null) {
-            return Result.Success<CategoriaDto, DomainError>(cached);
+            return cached;
         }
 
         Categoria? categoria = await repository.FindByIdAsync(request.Id);
         if (categoria is null) {
-            return Result.Failure<CategoriaDto, DomainError>(CategoriaError.NotFound(request.Id));
+            return CategoriaError.NotFound(request.Id);
         }
 
         CategoriaDto dto = categoria.ToDto();
@@ -49,6 +49,6 @@ public class GetCategoriaByIdQueryHandler(
             }
         });
 
-        return Result.Success<CategoriaDto, DomainError>(dto);
+        return dto;
     }
 }

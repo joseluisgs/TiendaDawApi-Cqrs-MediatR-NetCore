@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Serilog;
 using TiendaApi.Api.Dtos.Categorias;
@@ -35,7 +35,7 @@ public class GetAllCategoriasQueryHandler(
         string cacheKey = $"categorias:paged:{request.Filter}";
         PagedResult<CategoriaDto>? cached = await cacheService.GetAsync<PagedResult<CategoriaDto>>(cacheKey);
         if (cached is not null) {
-            return Result.Success<PagedResult<CategoriaDto>, DomainError>(cached);
+            return cached;
         }
 
         (IEnumerable<Categoria> categorias, int totalCount) = await repository.FindAllPagedAsync(request.Filter);
@@ -52,6 +52,6 @@ public class GetAllCategoriasQueryHandler(
             }
         });
 
-        return Result.Success<PagedResult<CategoriaDto>, DomainError>(pagedResult);
+        return pagedResult;
     }
 }

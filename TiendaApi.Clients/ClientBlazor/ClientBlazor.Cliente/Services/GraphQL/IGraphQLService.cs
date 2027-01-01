@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using ClientBlazor.Cliente.Results;
 using ClientBlazor.Cliente.Domain.Errors;
 
 namespace ClientBlazor.Cliente.Services.GraphQL;

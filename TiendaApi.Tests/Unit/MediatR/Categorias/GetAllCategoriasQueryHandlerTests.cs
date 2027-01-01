@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Moq;
@@ -37,9 +37,12 @@ public class GetAllCategoriasQueryHandlerTests {
         Result<PagedResult<CategoriaDto>, DomainError> result =
             await handler.Handle(new GetAllCategoriasQuery(filter), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().HaveCount(2);
-        result.Value.TotalCount.Should().Be(2);
+        var x = result switch {
+            PagedResult<CategoriaDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        x.Items.Should().HaveCount(2);
+        x.TotalCount.Should().Be(2);
     }
 
     [Test]
@@ -56,8 +59,11 @@ public class GetAllCategoriasQueryHandlerTests {
         Result<PagedResult<CategoriaDto>, DomainError> result =
             await handler.Handle(new GetAllCategoriasQuery(filter), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().BeEmpty();
+        var x = result switch {
+            PagedResult<CategoriaDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        x.Items.Should().BeEmpty();
     }
 
     [Test]

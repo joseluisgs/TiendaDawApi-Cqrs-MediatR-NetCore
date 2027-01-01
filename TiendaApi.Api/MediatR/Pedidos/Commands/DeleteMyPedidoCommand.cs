@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.OutputCaching;
 using TiendaApi.Api.Errors;
@@ -15,7 +15,7 @@ namespace TiendaApi.Api.MediatR.Pedidos.Commands;
 ///     Comando para cancelar y eliminar un pedido propio del usuario autenticado.
 /// </summary>
 public record DeleteMyPedidoCommand(string Id, long UserId)
-    : IRequest<UnitResult<DomainError>>;
+    : IRequest<Result<bool, DomainError>>;
 
 /// <summary>
 ///     Handler del comando DeleteMyPedidoCommand.
@@ -25,22 +25,22 @@ public class DeleteMyPedidoCommandHandler(
     IMediator mediator,
     ICacheService cacheService,
     IOutputCacheStore outputCacheStore)
-    : IRequestHandler<DeleteMyPedidoCommand, UnitResult<DomainError>> {
+    : IRequestHandler<DeleteMyPedidoCommand, Result<bool, DomainError>> {
     /// <inheritdoc />
-    public async Task<UnitResult<DomainError>> Handle(
+    public async Task<Result<bool, DomainError>> Handle(
         DeleteMyPedidoCommand request, CancellationToken cancellationToken) {
         Pedido? pedido = await repository.FindByIdAsync(request.Id);
         if (pedido is null) {
-            return UnitResult.Failure<DomainError>(PedidoError.NotFound(request.Id));
+            return PedidoError.NotFound(request.Id);
         }
 
         if (pedido.UserId != request.UserId) {
-            return UnitResult.Failure<DomainError>(PedidoError.NoPropietario(request.UserId, request.Id));
+            return PedidoError.NoPropietario(request.UserId, request.Id);
         }
 
         if (pedido.Estado != PedidoEstado.PENDIENTE) {
-            return UnitResult.Failure<DomainError>(PedidoError.Validacion(
-                $"No se puede eliminar un pedido en estado {pedido.Estado}. Solo se permiten pedidos en estado PENDIENTE."));
+            return PedidoError.Validacion(
+                $"No se puede eliminar un pedido en estado {pedido.Estado}. Solo se permiten pedidos en estado PENDIENTE.");
         }
 
         pedido.IsDeleted = true;
@@ -55,6 +55,6 @@ public class DeleteMyPedidoCommandHandler(
         await cacheService.RemoveAsync($"pedidos:{request.Id}");
         await outputCacheStore.EvictByTagAsync("pedidos", cancellationToken);
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 }

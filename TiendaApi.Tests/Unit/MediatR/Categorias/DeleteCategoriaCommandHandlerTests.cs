@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Microsoft.AspNetCore.OutputCaching;
 using Moq;
@@ -21,9 +21,9 @@ public class DeleteCategoriaCommandHandlerTests {
         var handler =
             new DeleteCategoriaCommandHandler(repository.Object, cacheService.Object, outputCacheStore.Object);
 
-        UnitResult<DomainError> result = await handler.Handle(new DeleteCategoriaCommand(1), CancellationToken.None);
+        Result<bool, DomainError> result = await handler.Handle(new DeleteCategoriaCommand(1), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -35,9 +35,9 @@ public class DeleteCategoriaCommandHandlerTests {
         var handler =
             new DeleteCategoriaCommandHandler(repository.Object, cacheService.Object, outputCacheStore.Object);
 
-        UnitResult<DomainError> result = await handler.Handle(new DeleteCategoriaCommand(999), CancellationToken.None);
+        Result<bool, DomainError> result = await handler.Handle(new DeleteCategoriaCommand(999), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -50,11 +50,11 @@ public class DeleteCategoriaCommandHandlerTests {
         var handler =
             new DeleteCategoriaCommandHandler(repository.Object, cacheService.Object, outputCacheStore.Object);
 
-        UnitResult<DomainError> result = await handler.Handle(new DeleteCategoriaCommand(1), CancellationToken.None);
+        Result<bool, DomainError> result = await handler.Handle(new DeleteCategoriaCommand(1), CancellationToken.None);
 
         // 422 de regla de negocio y NO se toca el borrado ni la caché
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<BusinessRuleError>();
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<BusinessRuleError>();
         repository.Verify(r => r.DeleteAsync(It.IsAny<long>()), Times.Never);
         outputCacheStore.Verify(c => c.EvictByTagAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }

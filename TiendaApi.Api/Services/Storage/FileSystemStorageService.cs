@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using TiendaApi.Api.Errors;
 using TiendaApi.Api.Errors.StorageErrors;
 using Path = System.IO.Path;
@@ -54,9 +54,9 @@ public class FileSystemStorageService : IStorageService {
     /// <param name="file">Fichero subido por el cliente.</param>
     /// <param name="folder">Carpeta de destino dentro del almacén.</param>
     public Task<Result<string, DomainError>> SaveFileAsync(IFormFile file, string folder) {
-        UnitResult<DomainError> validation = ValidateFile(file);
-        if (validation.IsFailure) {
-            return Task.FromResult(Result.Failure<string, DomainError>(validation.Error));
+        Result<bool, DomainError> validation = ValidateFile(file);
+        if (validation is DomainError validationError) {
+            return Task.FromResult<Result<string, DomainError>>(validationError);
         }
 
         try {
@@ -76,11 +76,11 @@ public class FileSystemStorageService : IStorageService {
 
             _logger.LogInformation("Archivo guardado: {Path}", relativePath);
 
-            return Task.FromResult(Result.Success<string, DomainError>(relativePath));
+            return Task.FromResult<Result<string, DomainError>>(relativePath);
         } catch (Exception ex) {
             _logger.LogError(ex, "Error guardando archivo");
-            return Task.FromResult(Result.Failure<string, DomainError>(
-                StorageError.ErrorGuardando()));
+            return Task.FromResult<Result<string, DomainError>>(
+                StorageError.ErrorGuardando());
         }
     }
 
@@ -90,7 +90,7 @@ public class FileSystemStorageService : IStorageService {
     /// <param name="filename">Ruta relativa o nombre del fichero a eliminar.</param>
     public Task<Result<bool, DomainError>> DeleteFileAsync(string filename) {
         if (string.IsNullOrEmpty(filename)) {
-            return Task.FromResult(Result.Success<bool, DomainError>(true));
+            return Task.FromResult<Result<bool, DomainError>>(true);
         }
 
         try {
@@ -101,11 +101,11 @@ public class FileSystemStorageService : IStorageService {
                 _logger.LogInformation("Archivo eliminado: {Filename}", filename);
             }
 
-            return Task.FromResult(Result.Success<bool, DomainError>(true));
+            return Task.FromResult<Result<bool, DomainError>>(true);
         } catch (Exception ex) {
             _logger.LogError(ex, "Error eliminando archivo {Filename}", filename);
-            return Task.FromResult(Result.Failure<bool, DomainError>(
-                StorageError.ErrorEliminando()));
+            return Task.FromResult<Result<bool, DomainError>>(
+                StorageError.ErrorEliminando());
         }
     }
 
@@ -183,33 +183,33 @@ public class FileSystemStorageService : IStorageService {
     /// <summary>
     ///     Valida que el ficheiro cumpla con las restricciones configuradas.
     /// </summary>
-    private UnitResult<DomainError> ValidateFile(IFormFile file) {
+    private Result<bool, DomainError> ValidateFile(IFormFile file) {
         if (file is null or { Length: 0 }) {
-            return UnitResult.Failure<DomainError>(StorageError.ArchivoVacio());
+            return StorageError.ArchivoVacio();
         }
 
         if (file.Length > _maxFileSize) {
-            return UnitResult.Failure<DomainError>(
-                StorageError.ArchivoMuyGrande());
+            return 
+                StorageError.ArchivoMuyGrande();
         }
 
         string extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!_allowedExtensions.Contains(extension)) {
-            return UnitResult.Failure<DomainError>(
-                StorageError.ExtensionNoPermitida());
+            return 
+                StorageError.ExtensionNoPermitida();
         }
 
         string? contentType = file.ContentType?.ToLowerInvariant();
         if (contentType == null || !_allowedContentTypes.Any(ct => contentType.Contains(ct.Split('/')[1]))) {
-            return UnitResult.Failure<DomainError>(
-                StorageError.TipoContenidoNoPermitido());
+            return 
+                StorageError.TipoContenidoNoPermitido();
         }
 
         string filename = Path.GetFileName(file.FileName);
         if (filename.Contains("..") || filename.Contains('/') || filename.Contains('\\')) {
-            return UnitResult.Failure<DomainError>(StorageError.NombreArchivoInvalido());
+            return StorageError.NombreArchivoInvalido();
         }
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 }

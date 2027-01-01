@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.OutputCaching;
@@ -30,8 +30,11 @@ public class UpdateProductoPartialCommandHandlerTests {
         Result<ProductoDto, DomainError> result =
             await handler.Handle(new UpdateProductoPartialCommand(1, dto), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Nombre.Should().Be("New Name");
+        var x = result switch {
+            ProductoDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        x.Nombre.Should().Be("New Name");
     }
 
     [Test]
@@ -49,6 +52,6 @@ public class UpdateProductoPartialCommandHandlerTests {
         Result<ProductoDto, DomainError> result =
             await handler.Handle(new UpdateProductoPartialCommand(999, dto), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

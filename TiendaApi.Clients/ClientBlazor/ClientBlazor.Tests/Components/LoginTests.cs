@@ -9,7 +9,7 @@ using Moq;
 using NUnit.Framework;
 using Microsoft.Extensions.DependencyInjection;
 using FluentAssertions;
-using CSharpFunctionalExtensions;
+using ClientBlazor.Cliente.Results;
 
 namespace ClientBlazor.Tests.Components;
 
@@ -71,7 +71,7 @@ public class LoginTests {
         var pass = "password123";
 
         _authServiceMock.Setup(s => s.LoginAsync(email, pass))
-            .ReturnsAsync(Result.Success<AuthResponseDto, DomainError>(new AuthResponseDto { Token = "token", User = null! }));
+            .ReturnsAsync(new AuthResponseDto { Token = "token", User = null! });
 
         // Act
         cut.Find("input[type='email']").Change(email);

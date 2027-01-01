@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Hosting;
@@ -138,9 +138,12 @@ public class ProductoHandlerIntegrationTests {
 
         Result<PagedResult<ProductoDto>, DomainError> result = await _mediator!.Send(new GetAllProductosQuery(filter));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.TotalCount.Should().BeGreaterThanOrEqualTo(0);
+        PagedResult<ProductoDto> pagina = result switch {
+            PagedResult<ProductoDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        pagina.Should().NotBeNull();
+        pagina.TotalCount.Should().BeGreaterThanOrEqualTo(0);
     }
 
     [Test]
@@ -150,37 +153,49 @@ public class ProductoHandlerIntegrationTests {
 
         Result<ProductoDto, DomainError> result = await _mediator!.Send(new CreateProductoCommand(dto));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Nombre.Should().Be("Laptop Test");
-        result.Value.Id.Should().BeGreaterThan(0);
+        ProductoDto productoCreado = result switch {
+            ProductoDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        productoCreado.Should().NotBeNull();
+        productoCreado.Nombre.Should().Be("Laptop Test");
+        productoCreado.Id.Should().BeGreaterThan(0);
     }
 
     [Test]
     public async Task GetById_ConProductoExistente_RetornaProducto() {
         Result<ProductoDto, DomainError> createResult = await _mediator!.Send(new CreateProductoCommand(
             NuevoProductoDto("Buscar Test") with { CategoriaId = _categoriaId }));
-        createResult.IsSuccess.Should().BeTrue();
+        ProductoDto productoCreado = createResult switch {
+            ProductoDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
 
         Result<ProductoDto, DomainError> findResult =
-            await _mediator.Send(new GetProductoByIdQuery(createResult.Value.Id));
+            await _mediator.Send(new GetProductoByIdQuery(productoCreado.Id));
 
-        findResult.IsSuccess.Should().BeTrue();
-        findResult.Value.Nombre.Should().Be("Buscar Test");
+        ProductoDto productoEncontrado = findResult switch {
+            ProductoDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        productoEncontrado.Nombre.Should().Be("Buscar Test");
     }
 
     [Test]
     public async Task GetById_ConProductoNoExistente_RetornaNotFound() {
         Result<ProductoDto, DomainError> result = await _mediator!.Send(new GetProductoByIdQuery(999999));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
     public async Task Update_ConDatosValidos_RetornaProductoActualizado() {
         Result<ProductoDto, DomainError> createResult = await _mediator!.Send(new CreateProductoCommand(
             NuevoProductoDto("Original") with { CategoriaId = _categoriaId }));
-        createResult.IsSuccess.Should().BeTrue();
+        ProductoDto productoCreado = createResult switch {
+            ProductoDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
 
         var updateDto = new ProductoRequestDto {
             Nombre = "Actualizado",
@@ -190,25 +205,31 @@ public class ProductoHandlerIntegrationTests {
             CategoriaId = _categoriaId
         };
         Result<ProductoDto, DomainError> updateResult =
-            await _mediator.Send(new UpdateProductoCommand(createResult.Value.Id, updateDto));
+            await _mediator.Send(new UpdateProductoCommand(productoCreado.Id, updateDto));
 
-        updateResult.IsSuccess.Should().BeTrue();
-        updateResult.Value.Nombre.Should().Be("Actualizado");
+        ProductoDto productoActualizado = updateResult switch {
+            ProductoDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        productoActualizado.Nombre.Should().Be("Actualizado");
     }
 
     [Test]
     public async Task Delete_ConProductoExistente_RetornaExito() {
         Result<ProductoDto, DomainError> createResult = await _mediator!.Send(new CreateProductoCommand(
             NuevoProductoDto("Eliminar Test") with { CategoriaId = _categoriaId }));
-        createResult.IsSuccess.Should().BeTrue();
+        ProductoDto productoCreado = createResult switch {
+            ProductoDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
 
-        UnitResult<DomainError> deleteResult = await _mediator.Send(new DeleteProductoCommand(createResult.Value.Id));
+        Result<bool, DomainError> deleteResult = await _mediator.Send(new DeleteProductoCommand(productoCreado.Id));
 
-        deleteResult.IsSuccess.Should().BeTrue();
+        (deleteResult is DomainError).Should().BeFalse("se esperaba éxito");
 
         Result<ProductoDto, DomainError> findResult =
-            await _mediator.Send(new GetProductoByIdQuery(createResult.Value.Id));
-        findResult.IsFailure.Should().BeTrue();
+            await _mediator.Send(new GetProductoByIdQuery(productoCreado.Id));
+        (findResult is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -223,7 +244,7 @@ public class ProductoHandlerIntegrationTests {
 
         Result<ProductoDto, DomainError> result = await _mediator!.Send(new CreateProductoCommand(dto));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -238,6 +259,6 @@ public class ProductoHandlerIntegrationTests {
 
         Result<ProductoDto, DomainError> result = await _mediator!.Send(new CreateProductoCommand(dto));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

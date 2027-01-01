@@ -1,5 +1,5 @@
 using System.Data;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
@@ -52,7 +52,7 @@ public class CreatePedidoCommandHandlerTests {
         Result<PedidoDto, DomainError> result =
             await handler.Handle(new CreatePedidoCommand(1, dto), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
         mediator.Verify(m => m.Publish(It.IsAny<PedidoCreadoNotification>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -74,7 +74,7 @@ public class CreatePedidoCommandHandlerTests {
         Result<PedidoDto, DomainError> result =
             await handler.Handle(new CreatePedidoCommand(1, new PedidoRequestDto()), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<NotFoundError>();
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<NotFoundError>();
     }
 }

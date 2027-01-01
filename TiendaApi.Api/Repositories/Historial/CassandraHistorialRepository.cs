@@ -10,7 +10,7 @@ namespace TiendaApi.Api.Repositories.Historial;
 /// <remarks>
 ///     🎓 Query-first: cada método corresponde a una consulta de la pizarra (Q-A/Q-B/Q-C)
 ///     y a la tabla diseñada para responderla. Dos estilos de mapeo conviven a propósito:
-///     LINQ <c>Table&lt;T&gt;</c> (atributos) para columnas timestamp, y
+///     LINQ <c>Table{T}</c> (atributos) para columnas timestamp, y
 ///     <c>SimpleStatement</c> manual para la columna CQL <c>date</c>, que el driver
 ///     3.23 no mapea desde <c>DateTime</c>/<c>DateOnly</c> ("Unknown Cassandra target
 ///     type"): para <c>date</c> el tipo del driver es <c>Cassandra.LocalDate</c>.

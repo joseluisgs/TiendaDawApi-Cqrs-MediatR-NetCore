@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Http;
@@ -32,7 +32,7 @@ public class PedidosControllerTests {
     [Test]
     public async Task GetAllPedidos_Admin_RetornaOk() {
         _mediator.Setup(m => m.Send(It.IsAny<GetAllPedidosListQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<IEnumerable<PedidoDto>, DomainError>([]));
+            .ReturnsAsync(new List<PedidoDto>());
 
         ActionResult<IEnumerable<PedidoDto>> result = await _controller.GetAllPedidos();
 
@@ -57,7 +57,7 @@ public class PedidosControllerTests {
         };
         var pedido = new PedidoDto("123", 1, new DestinatarioDto(), [], 10m, "PENDIENTE", null, DateTime.UtcNow);
         _mediator.Setup(m => m.Send(It.IsAny<CreatePedidoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<PedidoDto, DomainError>(pedido));
+            .ReturnsAsync(pedido);
 
         ActionResult<PedidoDto> result = await _controller.CreateMyPedido(new PedidoRequestDto {
             Destinatario = new DestinatarioDto(), Items = [new PedidoItemRequestDto { ProductoId = 1, Cantidad = 1 }]
@@ -72,7 +72,7 @@ public class PedidosControllerTests {
     public async Task GetPedidoById_Exitoso_RetornaOkConElPedido() {
         var pedido = new PedidoDto("123", 1, new DestinatarioDto(), [], 10m, "PENDIENTE", null, DateTime.UtcNow);
         _mediator.Setup(m => m.Send(It.IsAny<GetPedidoByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<PedidoDto, DomainError>(pedido));
+            .ReturnsAsync(pedido);
 
         ActionResult<PedidoDto> result = await _controller.GetPedidoById("123");
 
@@ -82,7 +82,7 @@ public class PedidosControllerTests {
     [Test]
     public async Task GetPedidoById_NoExiste_RetornaNotFound() {
         _mediator.Setup(m => m.Send(It.IsAny<GetPedidoByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<PedidoDto, DomainError>(new NotFoundError("no existe")));
+            .ReturnsAsync(new NotFoundError("no existe"));
 
         ActionResult<PedidoDto> result = await _controller.GetPedidoById("999");
 
@@ -94,7 +94,7 @@ public class PedidosControllerTests {
         // El listado admin no tiene errores de usuario: cualquier failure del
         // handler se traduce en 500 con el mensaje
         _mediator.Setup(m => m.Send(It.IsAny<GetAllPedidosListQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<IEnumerable<PedidoDto>, DomainError>(new NotFoundError("fallo")));
+            .ReturnsAsync(new NotFoundError("fallo"));
 
         ActionResult<IEnumerable<PedidoDto>> result = await _controller.GetAllPedidos();
 
@@ -105,7 +105,7 @@ public class PedidosControllerTests {
     [Test]
     public async Task DeletePedidoAdmin_Exitoso_Retorna204() {
         _mediator.Setup(m => m.Send(It.IsAny<DeletePedidoAdminCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<DomainError>());
+            .ReturnsAsync(true);
 
         ActionResult result = await _controller.DeletePedidoAdmin("123");
 
@@ -115,7 +115,7 @@ public class PedidosControllerTests {
     [Test]
     public async Task DeletePedidoAdmin_NoExiste_RetornaNotFound() {
         _mediator.Setup(m => m.Send(It.IsAny<DeletePedidoAdminCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(UnitResult.Failure<DomainError>(new NotFoundError("no existe")));
+            .ReturnsAsync(new NotFoundError("no existe"));
 
         ActionResult result = await _controller.DeletePedidoAdmin("999");
 
@@ -151,7 +151,7 @@ public class PedidosControllerTests {
             PageSize = 10
         };
         _mediator.Setup(m => m.Send(It.IsAny<GetAllPedidosQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<PagedResult<PedidoDto>, DomainError>(pagina));
+            .ReturnsAsync(pagina);
 
         ActionResult<PagedResult<PedidoDto>> result = await _controller.GetAllPedidosPaged(2);
 
@@ -162,7 +162,7 @@ public class PedidosControllerTests {
     [Test]
     public async Task GetAllPedidosPaged_ErrorDelHandler_Retorna500() {
         _mediator.Setup(m => m.Send(It.IsAny<GetAllPedidosQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<PagedResult<PedidoDto>, DomainError>(new NotFoundError("fallo")));
+            .ReturnsAsync(new NotFoundError("fallo"));
 
         ActionResult<PagedResult<PedidoDto>> result = await _controller.GetAllPedidosPaged();
 
@@ -174,7 +174,7 @@ public class PedidosControllerTests {
     public async Task UpdatePedidoAdmin_Exitoso_RetornaOkConElPedido() {
         PedidoDto pedido = UnPedido();
         _mediator.Setup(m => m.Send(It.IsAny<UpdatePedidoAdminCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<PedidoDto, DomainError>(pedido));
+            .ReturnsAsync(pedido);
 
         ActionResult<PedidoDto> result =
             await _controller.UpdatePedidoAdmin("1", new UpdatePedidoDto { Estado = "ENVIADO" });
@@ -185,7 +185,7 @@ public class PedidosControllerTests {
     [Test]
     public async Task UpdatePedidoAdmin_NoExiste_RetornaNotFound() {
         _mediator.Setup(m => m.Send(It.IsAny<UpdatePedidoAdminCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<PedidoDto, DomainError>(new NotFoundError("no existe")));
+            .ReturnsAsync(new NotFoundError("no existe"));
 
         ActionResult<PedidoDto> result =
             await _controller.UpdatePedidoAdmin("999", new UpdatePedidoDto { Estado = "ENVIADO" });
@@ -197,7 +197,7 @@ public class PedidosControllerTests {
     public async Task UpdatePedidoEstado_Exitoso_RetornaOkConElPedido() {
         PedidoDto pedido = UnPedido();
         _mediator.Setup(m => m.Send(It.IsAny<UpdatePedidoEstadoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<PedidoDto, DomainError>(pedido));
+            .ReturnsAsync(pedido);
 
         ActionResult<PedidoDto> result =
             await _controller.UpdatePedidoEstado("1", new UpdateEstadoDto { Estado = "ENVIADO" });
@@ -211,7 +211,7 @@ public class PedidosControllerTests {
     [Test]
     public async Task UpdatePedidoEstado_NoExiste_RetornaNotFound() {
         _mediator.Setup(m => m.Send(It.IsAny<UpdatePedidoEstadoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<PedidoDto, DomainError>(new NotFoundError("no existe")));
+            .ReturnsAsync(new NotFoundError("no existe"));
 
         ActionResult<PedidoDto> result =
             await _controller.UpdatePedidoEstado("999", new UpdateEstadoDto { Estado = "ENVIADO" });
@@ -224,7 +224,7 @@ public class PedidosControllerTests {
         AutenticarComo(1);
         var pedidos = new List<PedidoDto> { UnPedido() };
         _mediator.Setup(m => m.Send(It.IsAny<GetMyPedidosQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<IEnumerable<PedidoDto>, DomainError>(pedidos));
+            .ReturnsAsync(pedidos);
 
         ActionResult<IEnumerable<PedidoDto>> result = await _controller.GetMyPedidos();
 
@@ -244,7 +244,7 @@ public class PedidosControllerTests {
             PageSize = 10
         };
         _mediator.Setup(m => m.Send(It.IsAny<GetMyPedidosPagedQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<PagedResult<PedidoDto>, DomainError>(pagina));
+            .ReturnsAsync(pagina);
 
         ActionResult<PagedResult<PedidoDto>> result = await _controller.GetMyPedidosPaged(2);
 
@@ -267,7 +267,7 @@ public class PedidosControllerTests {
         AutenticarComo(1);
         PedidoDto pedido = UnPedido("77");
         _mediator.Setup(m => m.Send(It.IsAny<GetMyPedidoByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<PedidoDto, DomainError>(pedido));
+            .ReturnsAsync(pedido);
 
         ActionResult<PedidoDto> result = await _controller.GetMyPedidoById("77");
 
@@ -281,7 +281,7 @@ public class PedidosControllerTests {
     public async Task GetMyPedidoById_ConClaimNoExiste_RetornaNotFound() {
         AutenticarComo(1);
         _mediator.Setup(m => m.Send(It.IsAny<GetMyPedidoByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<PedidoDto, DomainError>(new NotFoundError("no existe")));
+            .ReturnsAsync(new NotFoundError("no existe"));
 
         ActionResult<PedidoDto> result = await _controller.GetMyPedidoById("999");
 
@@ -293,7 +293,7 @@ public class PedidosControllerTests {
         AutenticarComo(1);
         PedidoDto pedido = UnPedido();
         _mediator.Setup(m => m.Send(It.IsAny<UpdateMyPedidoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<PedidoDto, DomainError>(pedido));
+            .ReturnsAsync(pedido);
 
         ActionResult<PedidoDto> result =
             await _controller.UpdateMyPedido("1", new UpdatePedidoDto { DireccionEnvio = "Calle Nueva 1" });
@@ -307,7 +307,7 @@ public class PedidosControllerTests {
     public async Task DeleteMyPedido_ConClaim_Retorna204() {
         AutenticarComo(1);
         _mediator.Setup(m => m.Send(It.IsAny<DeleteMyPedidoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<DomainError>());
+            .ReturnsAsync(true);
 
         ActionResult result = await _controller.DeleteMyPedido("1");
 
@@ -320,7 +320,7 @@ public class PedidosControllerTests {
     public async Task DeleteMyPedido_ConClaimNoExiste_RetornaNotFound() {
         AutenticarComo(1);
         _mediator.Setup(m => m.Send(It.IsAny<DeleteMyPedidoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(UnitResult.Failure<DomainError>(new NotFoundError("no existe")));
+            .ReturnsAsync(new NotFoundError("no existe"));
 
         ActionResult result = await _controller.DeleteMyPedido("999");
 

@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Asp.Versioning;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -50,19 +50,18 @@ public class ProductosController(IMediator mediator) : ControllerBase {
         var filter = new ProductoFilterDto(nombre, categoria, isDeleted, precioMax, stockMin, page, size, sortBy,
             direction);
         Result<PagedResult<ProductoDto>, DomainError> resultado = await mediator.Send(new GetAllProductosQuery(filter));
-        return resultado.Match(
-            productos => {
-                // ETag lo gestiona OutputCache ([OutputCache] attribute)
-                string linkHeader = PaginationLinksHelper.CreateLinkHeader(productos, Request, sortBy, direction);
-                if (!string.IsNullOrEmpty(linkHeader)) {
-                    Response.Headers.Append("Link", linkHeader);
-                }
+        if (resultado is not PagedResult<ProductoDto> productos) {
+            return new ObjectResult(new { message = resultado is DomainError e ? e.Message : "Error interno" })
+                { StatusCode = StatusCodes.Status500InternalServerError };
+        }
 
-                return (ActionResult<PagedResult<ProductoDto>>)productos;
-            },
-            error => (ActionResult<PagedResult<ProductoDto>>)new ObjectResult(new { message = error.Message })
-                { StatusCode = StatusCodes.Status500InternalServerError }
-        );
+        // ETag lo gestiona OutputCache ([OutputCache] attribute)
+        string linkHeader = PaginationLinksHelper.CreateLinkHeader(productos, Request, sortBy, direction);
+        if (!string.IsNullOrEmpty(linkHeader)) {
+            Response.Headers.Append("Link", linkHeader);
+        }
+
+        return productos;
     }
 
     /// <summary>Obtiene un producto por su ID.</summary>
@@ -73,10 +72,10 @@ public class ProductosController(IMediator mediator) : ControllerBase {
     [AllowAnonymous]
     public async Task<ActionResult<ProductoDto>> GetById(long id) {
         Result<ProductoDto, DomainError> resultado = await mediator.Send(new GetProductoByIdQuery(id));
-        return resultado.Match(
-            producto => producto,
-            error => error.ToHttpResult<ProductoDto>()
-        );
+        return resultado switch {
+            ProductoDto producto => producto,
+            DomainError error => error.ToHttpResult<ProductoDto>()
+        };
     }
 
     /// <summary>Obtiene todos los productos de una categoría.</summary>
@@ -88,10 +87,10 @@ public class ProductosController(IMediator mediator) : ControllerBase {
     public async Task<ActionResult<IEnumerable<ProductoDto>>> GetByCategoria(long categoriaId) {
         Result<IEnumerable<ProductoDto>, DomainError> resultado =
             await mediator.Send(new GetProductosByCategoriaQuery(categoriaId));
-        return resultado.Match(
-            productos => Ok(productos),
-            error => error.ToHttpResult<IEnumerable<ProductoDto>>()
-        );
+        return resultado switch {
+            IEnumerable<ProductoDto> productos => Ok(productos),
+            DomainError error => error.ToHttpResult<IEnumerable<ProductoDto>>()
+        };
     }
 
     /// <summary>Crea un nuevo producto en el sistema.</summary>
@@ -104,10 +103,10 @@ public class ProductosController(IMediator mediator) : ControllerBase {
     [Authorize(Policy = "RequireAdminRole")]
     public async Task<ActionResult<ProductoDto>> Create([FromBody] ProductoRequestDto dto) {
         Result<ProductoDto, DomainError> resultado = await mediator.Send(new CreateProductoCommand(dto));
-        return resultado.Match(
-            producto => CreatedAtAction(nameof(GetById), new { id = producto.Id }, producto),
-            error => error.ToHttpResult<ProductoDto>()
-        );
+        return resultado switch {
+            ProductoDto producto => CreatedAtAction(nameof(GetById), new { id = producto.Id }, producto),
+            DomainError error => error.ToHttpResult<ProductoDto>()
+        };
     }
 
     /// <summary>Actualiza un producto existente completamente.</summary>
@@ -120,10 +119,10 @@ public class ProductosController(IMediator mediator) : ControllerBase {
     [Authorize(Policy = "RequireAdminRole")]
     public async Task<ActionResult<ProductoDto>> Update(long id, [FromBody] ProductoRequestDto dto) {
         Result<ProductoDto, DomainError> resultado = await mediator.Send(new UpdateProductoCommand(id, dto));
-        return resultado.Match(
-            producto => producto,
-            error => error.ToHttpResult<ProductoDto>()
-        );
+        return resultado switch {
+            ProductoDto producto => producto,
+            DomainError error => error.ToHttpResult<ProductoDto>()
+        };
     }
 
     /// <summary>Elimina un producto (soft-delete).</summary>
@@ -134,16 +133,16 @@ public class ProductosController(IMediator mediator) : ControllerBase {
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [Authorize(Policy = "RequireAdminRole")]
     public async Task<ActionResult> Delete(long id) {
-        UnitResult<DomainError> resultado = await mediator.Send(new DeleteProductoCommand(id));
-        if (resultado.IsSuccess) {
-            return NoContent();
-        }
-
-        DomainError error = resultado.Error;
-        return error switch {
-            NotFoundError => NotFound(new { message = error.Message }),
-            ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
-            _ => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+        Result<bool, DomainError> resultado = await mediator.Send(new DeleteProductoCommand(id));
+        return resultado switch {
+            bool => NoContent(),
+            DomainError error => error switch {
+                NotFoundError => NotFound(new { message = error.Message }),
+                ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
+                // Resto de hojas (validación, conflicto, regla, autorización e interna): 500, como antes.
+                ValidationError or ConflictError or BusinessRuleError or UnauthorizedError or InternalError =>
+                    StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+            }
         };
     }
 
@@ -167,10 +166,10 @@ public class ProductosController(IMediator mediator) : ControllerBase {
         }
 
         Result<ProductoDto, DomainError> resultado = await mediator.Send(new UpdateProductoImageCommand(id, image));
-        return resultado.Match(
-            producto => producto,
-            error => error.ToHttpResult<ProductoDto>()
-        );
+        return resultado switch {
+            ProductoDto producto => producto,
+            DomainError error => error.ToHttpResult<ProductoDto>()
+        };
     }
 
     /// <summary>Actualiza parcialmente un producto (campos específicos).</summary>
@@ -183,10 +182,10 @@ public class ProductosController(IMediator mediator) : ControllerBase {
     [Authorize(Policy = "RequireAdminRole")]
     public async Task<ActionResult<ProductoDto>> UpdatePartial(long id, [FromBody] ProductoPatchDto dto) {
         Result<ProductoDto, DomainError> resultado = await mediator.Send(new UpdateProductoPartialCommand(id, dto));
-        return resultado.Match(
-            producto => producto,
-            error => error.ToHttpResult<ProductoDto>()
-        );
+        return resultado switch {
+            ProductoDto producto => producto,
+            DomainError error => error.ToHttpResult<ProductoDto>()
+        };
     }
 
     /// <summary>
@@ -217,10 +216,10 @@ public class ProductosController(IMediator mediator) : ControllerBase {
 
         // Constructor explícito: el operador implícito T -> ActionResult<T> no se
         // aplica cuando T es una interfaz genérica construida (IReadOnlyList<>).
-        return resultado.Match(
-            serie => new ActionResult<IReadOnlyList<HistorialPrecioDto>>(serie),
-            error => error.ToHttpResult<IReadOnlyList<HistorialPrecioDto>>()
-        );
+        return resultado switch {
+            IReadOnlyList<HistorialPrecioDto> serie => new ActionResult<IReadOnlyList<HistorialPrecioDto>>(serie),
+            DomainError error => error.ToHttpResult<IReadOnlyList<HistorialPrecioDto>>()
+        };
     }
 
     /// <summary>
@@ -246,12 +245,11 @@ public class ProductosController(IMediator mediator) : ControllerBase {
             return Unauthorized(new { message = "Usuario no autenticado correctamente" });
         }
 
-        UnitResult<DomainError> resultado = await mediator.Send(new RegistrarVistaCommand(userId, id));
+        Result<bool, DomainError> resultado = await mediator.Send(new RegistrarVistaCommand(userId, id));
 
-        if (resultado.IsSuccess) {
-            return NoContent();
-        }
-
-        return resultado.Error.ToHttpResult<object>();
+        return resultado switch {
+            bool => NoContent(),
+            DomainError error => error.ToHttpResult<object>()
+        };
     }
 }

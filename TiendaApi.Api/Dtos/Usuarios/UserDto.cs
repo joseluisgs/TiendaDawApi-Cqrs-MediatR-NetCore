@@ -143,7 +143,7 @@ public record LoginDto {
 /// </summary>
 /// <remarks>
 ///     El token JWT debe enviarse en el header Authorization de solicitudes subsecuentes:
-///     Authorization: Bearer &lt;token&gt;
+///     Authorization: Bearer TOKEN
 /// </remarks>
 public record AuthResponseDto(
     // <summary>

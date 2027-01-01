@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Moq;
 using TiendaApi.Api.Dtos.Usuarios;
@@ -25,7 +25,7 @@ public class UpdateUserAvatarCommandHandlerTests {
         Result<UserDto, DomainError> result =
             await handler.Handle(new UpdateUserAvatarCommand(1, "new-avatar.jpg"), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -40,7 +40,7 @@ public class UpdateUserAvatarCommandHandlerTests {
         Result<UserDto, DomainError> result =
             await handler.Handle(new UpdateUserAvatarCommand(999, "new-avatar.jpg"), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -55,6 +55,6 @@ public class UpdateUserAvatarCommandHandlerTests {
         Result<UserDto, DomainError> result =
             await handler.Handle(new UpdateUserAvatarCommand(1, "new-avatar.jpg"), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

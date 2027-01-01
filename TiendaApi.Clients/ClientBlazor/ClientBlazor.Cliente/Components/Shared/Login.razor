@@ -2,7 +2,7 @@
 @using ClientBlazor.Cliente.State.Auth
 @using ClientBlazor.Cliente.State.Notifications
 @using ClientBlazor.Cliente.Domain.Errors
-@using CSharpFunctionalExtensions
+@using ClientBlazor.Cliente.Results
 
 <div class="login-section">
     <h2 class="login-title">Iniciar Sesion</h2>
@@ -91,19 +91,17 @@
         {
             var result = await AuthService.LoginAsync(email, password);
 
-            result.Match(
-                onSuccess: _ => { /* El servicio ya gestiona el éxito */ },
-                onFailure: error =>
+            // El éxito lo gestiona el propio servicio (antes: Match con onSuccess vacío)
+            if (result is DomainError error)
+            {
+                var message = error.Code switch
                 {
-                    var message = error.Code switch
-                    {
-                        var code when code == ValidationErrors.EmptyField("").Code => "Por favor, completa todos los campos",
-                        var code when code == NetworkErrors.ConnectionFailed.Code => "Error de conexión. Inténtalo de nuevo",
-                        _ => "Credenciales inválidas"
-                    };
-                    NotificationStore.Error(message, "Login Fallido");
-                }
-            );
+                    var code when code == ValidationErrors.EmptyField("").Code => "Por favor, completa todos los campos",
+                    var code when code == NetworkErrors.ConnectionFailed.Code => "Error de conexión. Inténtalo de nuevo",
+                    _ => "Credenciales inválidas"
+                };
+                NotificationStore.Error(message, "Login Fallido");
+            }
         }
         catch (Exception ex)
         {

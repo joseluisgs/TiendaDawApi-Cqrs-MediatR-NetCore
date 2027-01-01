@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.OutputCaching;
 using Serilog;
@@ -16,7 +16,7 @@ namespace TiendaApi.Api.MediatR.Pedidos.Commands;
 ///     Comando para eliminar un pedido (admin).
 /// </summary>
 public record DeletePedidoAdminCommand(string Id)
-    : IRequest<UnitResult<DomainError>>;
+    : IRequest<Result<bool, DomainError>>;
 
 /// <summary>
 ///     Handler del comando DeletePedidoAdminCommand.
@@ -26,13 +26,13 @@ public class DeletePedidoAdminCommandHandler(
     IMediator mediator,
     ICacheService cacheService,
     IOutputCacheStore outputCacheStore)
-    : IRequestHandler<DeletePedidoAdminCommand, UnitResult<DomainError>> {
+    : IRequestHandler<DeletePedidoAdminCommand, Result<bool, DomainError>> {
     /// <inheritdoc />
-    public async Task<UnitResult<DomainError>> Handle(
+    public async Task<Result<bool, DomainError>> Handle(
         DeletePedidoAdminCommand request, CancellationToken cancellationToken) {
         Pedido? pedido = await repository.FindByIdAsync(request.Id);
         if (pedido is null) {
-            return UnitResult.Failure<DomainError>(PedidoError.NotFound(request.Id));
+            return PedidoError.NotFound(request.Id);
         }
 
         long userId = pedido.UserId;
@@ -54,6 +54,6 @@ public class DeletePedidoAdminCommandHandler(
 
         Log.Information("Notificación publicada para pedido eliminado por admin ID: {PedidoId}", request.Id);
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 }

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentValidation;
 using FluentValidation.Results;
 using MediatR;
@@ -41,16 +41,16 @@ public class UpdateCategoriaCommandHandler(
             var errors = validationResult.Errors
                 .GroupBy(e => e.PropertyName)
                 .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
-            return Result.Failure<CategoriaDto, DomainError>(CategoriaError.ValidacionConCampos(errors));
+            return CategoriaError.ValidacionConCampos(errors);
         }
 
         Categoria? categoria = await repository.FindByIdAsync(request.Id);
         if (categoria is null) {
-            return Result.Failure<CategoriaDto, DomainError>(CategoriaError.NotFound(request.Id));
+            return CategoriaError.NotFound(request.Id);
         }
 
         if (await repository.ExistsByNombreAsync(request.Dto.Nombre, request.Id)) {
-            return Result.Failure<CategoriaDto, DomainError>(CategoriaError.NombreDuplicado(request.Dto.Nombre));
+            return CategoriaError.NombreDuplicado(request.Dto.Nombre);
         }
 
         categoria.Nombre = request.Dto.Nombre;
@@ -77,6 +77,6 @@ public class UpdateCategoriaCommandHandler(
         }
         ProductoService.InvalidatePagedCache();
 
-        return Result.Success<CategoriaDto, DomainError>(dto);
+        return dto;
     }
 }

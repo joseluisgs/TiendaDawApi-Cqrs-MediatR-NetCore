@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Hosting;
@@ -93,9 +93,12 @@ public class CategoriaHandlerIntegrationTests {
         Result<PagedResult<CategoriaDto>, DomainError> result =
             await _mediator!.Send(new GetAllCategoriasQuery(new CategoriaFilterDto()));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.TotalCount.Should().BeGreaterThanOrEqualTo(0);
+        PagedResult<CategoriaDto> pagina = result! switch {
+            PagedResult<CategoriaDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        pagina.Should().NotBeNull();
+        pagina.TotalCount.Should().BeGreaterThanOrEqualTo(0);
     }
 
     [Test]
@@ -104,58 +107,79 @@ public class CategoriaHandlerIntegrationTests {
 
         Result<CategoriaDto, DomainError> result = await _mediator!.Send(new CreateCategoriaCommand(dto));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Nombre.Should().Be("Electronica Test");
-        result.Value.Id.Should().BeGreaterThan(0);
+        CategoriaDto categoria = result switch {
+            CategoriaDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        categoria.Should().NotBeNull();
+        categoria.Nombre.Should().Be("Electronica Test");
+        categoria.Id.Should().BeGreaterThan(0);
     }
 
     [Test]
     public async Task GetById_ConCategoriaExistente_RetornaCategoria() {
         Result<CategoriaDto, DomainError> createResult = await _mediator!.Send(
             new CreateCategoriaCommand(new CategoriaRequestDto { Nombre = "Buscar Test" }));
-        createResult.IsSuccess.Should().BeTrue();
+
+        CategoriaDto creado = createResult switch {
+            CategoriaDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
 
         Result<CategoriaDto, DomainError> findResult =
-            await _mediator.Send(new GetCategoriaByIdQuery(createResult.Value.Id));
+            await _mediator.Send(new GetCategoriaByIdQuery(creado.Id));
 
-        findResult.IsSuccess.Should().BeTrue();
-        findResult.Value.Nombre.Should().Be("Buscar Test");
+        CategoriaDto encontrada = findResult switch {
+            CategoriaDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        encontrada.Nombre.Should().Be("Buscar Test");
     }
 
     [Test]
     public async Task GetById_ConCategoriaNoExistente_RetornaNotFound() {
         Result<CategoriaDto, DomainError> result = await _mediator!.Send(new GetCategoriaByIdQuery(999999));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
     public async Task Update_ConDatosValidos_RetornaCategoriaActualizada() {
         Result<CategoriaDto, DomainError> createResult = await _mediator!.Send(
             new CreateCategoriaCommand(new CategoriaRequestDto { Nombre = "Original" }));
-        createResult.IsSuccess.Should().BeTrue();
+
+        CategoriaDto creado = createResult switch {
+            CategoriaDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
 
         Result<CategoriaDto, DomainError> updateResult = await _mediator.Send(
-            new UpdateCategoriaCommand(createResult.Value.Id, new CategoriaRequestDto { Nombre = "Actualizado" }));
+            new UpdateCategoriaCommand(creado.Id, new CategoriaRequestDto { Nombre = "Actualizado" }));
 
-        updateResult.IsSuccess.Should().BeTrue();
-        updateResult.Value.Nombre.Should().Be("Actualizado");
+        CategoriaDto actualizada = updateResult switch {
+            CategoriaDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        actualizada.Nombre.Should().Be("Actualizado");
     }
 
     [Test]
     public async Task Delete_ConCategoriaExistente_RetornaExito() {
         Result<CategoriaDto, DomainError> createResult = await _mediator!.Send(
             new CreateCategoriaCommand(new CategoriaRequestDto { Nombre = "Eliminar Test" }));
-        createResult.IsSuccess.Should().BeTrue();
 
-        UnitResult<DomainError> deleteResult = await _mediator.Send(new DeleteCategoriaCommand(createResult.Value.Id));
+        CategoriaDto creado = createResult switch {
+            CategoriaDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
 
-        deleteResult.IsSuccess.Should().BeTrue();
+        Result<bool, DomainError> deleteResult = await _mediator.Send(new DeleteCategoriaCommand(creado.Id));
+
+        (deleteResult is DomainError).Should().BeFalse("se esperaba éxito");
 
         Result<CategoriaDto, DomainError> findResult =
-            await _mediator.Send(new GetCategoriaByIdQuery(createResult.Value.Id));
-        findResult.IsFailure.Should().BeTrue();
+            await _mediator.Send(new GetCategoriaByIdQuery(creado.Id));
+        (findResult is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -165,7 +189,7 @@ public class CategoriaHandlerIntegrationTests {
 
         Result<CategoriaDto, DomainError> result = await _mediator.Send(new CreateCategoriaCommand(dto));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -179,8 +203,11 @@ public class CategoriaHandlerIntegrationTests {
         Result<PagedResult<CategoriaDto>, DomainError>
             result = await _mediator!.Send(new GetAllCategoriasQuery(filter));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().HaveCount(3);
-        result.Value.TotalCount.Should().BeGreaterThanOrEqualTo(5);
+        PagedResult<CategoriaDto> pagina = result! switch {
+            PagedResult<CategoriaDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        pagina.Items.Should().HaveCount(3);
+        pagina.TotalCount.Should().BeGreaterThanOrEqualTo(5);
     }
 }

@@ -1,6 +1,6 @@
 using GraphQL;
 using GraphQL.Client.Http;
-using CSharpFunctionalExtensions;
+using ClientBlazor.Cliente.Results;
 using ClientBlazor.Cliente.Domain.Errors;
 using ClientBlazor.Cliente.State.Auth;
 using ClientBlazor.Cliente.State.Notifications;
@@ -23,13 +23,13 @@ public class GraphQLService(
             if (response.Errors != null && response.Errors.Any()) {
                 var errorMsg = response.Errors[0].Message;
                 notificationStore.Error(errorMsg, "Error en GraphQL Query");
-                return Result.Failure<T, DomainError>(new GraphQLError("GRAPHQL_QUERY_ERROR", errorMsg));
+                return new GraphQLError("GRAPHQL_QUERY_ERROR", errorMsg);
             }
 
-            return Result.Success<T, DomainError>(response.Data);
+            return response.Data;
         } catch (Exception) {
             notificationStore.Error("No se pudo conectar con el servidor GraphQL", "Error de Red");
-            return Result.Failure<T, DomainError>(NetworkErrors.ConnectionFailed);
+            return NetworkErrors.ConnectionFailed;
         }
     }
 
@@ -37,7 +37,7 @@ public class GraphQLService(
     public async Task<Result<T, DomainError>> ExecuteMutationAsync<T>(string mutation, object? variables = null) {
         var authState = authStore.GetState();
         if (!authState.IsAuthenticated)
-            return Result.Failure<T, DomainError>(AuthErrors.LoginRequired);
+            return AuthErrors.LoginRequired;
 
         try {
             var request = new GraphQLRequest { Query = mutation, Variables = variables };
@@ -46,13 +46,13 @@ public class GraphQLService(
             if (response.Errors != null && response.Errors.Any()) {
                 var errorMsg = response.Errors[0].Message;
                 notificationStore.Error(errorMsg, "Error en GraphQL Mutation");
-                return Result.Failure<T, DomainError>(new GraphQLError("GRAPHQL_MUTATION_ERROR", errorMsg));
+                return new GraphQLError("GRAPHQL_MUTATION_ERROR", errorMsg);
             }
 
-            return Result.Success<T, DomainError>(response.Data);
+            return response.Data;
         } catch (Exception) {
             notificationStore.Error("Error de conexion al ejecutar mutacion", "Error de Red");
-            return Result.Failure<T, DomainError>(NetworkErrors.ConnectionFailed);
+            return NetworkErrors.ConnectionFailed;
         }
     }
 

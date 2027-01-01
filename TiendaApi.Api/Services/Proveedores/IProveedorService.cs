@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using TiendaApi.Api.Dtos.Common;
 using TiendaApi.Api.Dtos.Proveedores;
 using TiendaApi.Api.Errors;
@@ -38,5 +38,5 @@ public interface IProveedorService {
     /// <summary>Elimina un proveedor (soft delete). Rechaza la operación si tiene productos asociados.</summary>
     /// <param name="codigo">Código del proveedor.</param>
     /// <returns>Vacío si tiene éxito.</returns>
-    Task<UnitResult<DomainError>> DeleteAsync(string codigo);
+    Task<Result<bool, DomainError>> DeleteAsync(string codigo);
 }

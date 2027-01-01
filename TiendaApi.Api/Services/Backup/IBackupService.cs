@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using TiendaApi.Api.Dtos.Backup;
 using TiendaApi.Api.Errors;
 
@@ -30,7 +30,7 @@ public interface IBackupService {
     /// <param name="entidades">productos, categorias y/o proveedores.</param>
     /// <param name="incluirBorrados">Si debe incluir los registros con soft-delete.</param>
     /// <returns>Vacío si se escribió, o el error que impidió empezar.</returns>
-    Task<UnitResult<DomainError>> ExportarAsync(
+    Task<Result<bool, DomainError>> ExportarAsync(
         Stream salida, string formato, IReadOnlyList<string> entidades, bool incluirBorrados);
 
     /// <summary>

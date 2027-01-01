@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Hosting;
@@ -99,9 +99,12 @@ public class UserHandlerIntegrationTests {
         Result<PagedResult<UserDto>, DomainError> result =
             await _mediator!.Send(new GetAllUsersPagedQuery(new UserFilterDto(null, null, null)));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.TotalCount.Should().BeGreaterThanOrEqualTo(0);
+        var pagina = result! switch {
+            PagedResult<UserDto> valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pagina.Should().NotBeNull();
+        pagina.TotalCount.Should().BeGreaterThanOrEqualTo(0);
     }
 
     [Test]
@@ -111,29 +114,38 @@ public class UserHandlerIntegrationTests {
 
         Result<UserDto, DomainError> result = await _mediator!.Send(new CreateUserCommand(dto));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Username.Should().Be(dto.Username);
-        result.Value.Id.Should().BeGreaterThan(0);
+        var usuario = result switch {
+            UserDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        usuario.Should().NotBeNull();
+        usuario.Username.Should().Be(dto.Username);
+        usuario.Id.Should().BeGreaterThan(0);
     }
 
     [Test]
     public async Task GetById_ConUsuarioExistente_RetornaUsuario() {
         Result<UserDto, DomainError> createResult =
             await _mediator!.Send(new CreateUserCommand(NuevoUsuario("buscaruser")));
-        createResult.IsSuccess.Should().BeTrue();
+        var usuarioCreado = createResult switch {
+            UserDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
 
-        Result<UserDto, DomainError> findResult = await _mediator.Send(new GetUserByIdQuery(createResult.Value.Id));
+        Result<UserDto, DomainError> findResult = await _mediator.Send(new GetUserByIdQuery(usuarioCreado.Id));
 
-        findResult.IsSuccess.Should().BeTrue();
-        findResult.Value.Username.Should().Be("buscaruser");
+        var usuarioEncontrado = findResult switch {
+            UserDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        usuarioEncontrado.Username.Should().Be("buscaruser");
     }
 
     [Test]
     public async Task GetById_ConUsuarioNoExistente_RetornaNotFound() {
         Result<UserDto, DomainError> result = await _mediator!.Send(new GetUserByIdQuery(999999));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -151,7 +163,7 @@ public class UserHandlerIntegrationTests {
             Password = "Test1234"
         }));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -169,7 +181,7 @@ public class UserHandlerIntegrationTests {
             Password = "Test1234"
         }));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -182,7 +194,7 @@ public class UserHandlerIntegrationTests {
 
         Result<UserDto, DomainError> result = await _mediator!.Send(new CreateUserCommand(dto));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -195,7 +207,7 @@ public class UserHandlerIntegrationTests {
 
         Result<UserDto, DomainError> result = await _mediator!.Send(new CreateUserCommand(dto));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -208,20 +220,26 @@ public class UserHandlerIntegrationTests {
 
         Result<UserDto, DomainError> result = await _mediator!.Send(new CreateUserCommand(dto));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
     public async Task Update_ConUsuarioExistente_ActualizaDatos() {
         Result<UserDto, DomainError> createResult =
             await _mediator!.Send(new CreateUserCommand(NuevoUsuario("updatetest")));
-        createResult.IsSuccess.Should().BeTrue();
+        var usuarioCreado = createResult switch {
+            UserDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
 
         Result<UserDto, DomainError> result = await _mediator.Send(new UpdateUserCommand(
-            createResult.Value.Id, new UserUpdateDto { Email = "updated@example.com" }));
+            usuarioCreado.Id, new UserUpdateDto { Email = "updated@example.com" }));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Email.Should().Be("updated@example.com");
+        var usuarioActualizado = result switch {
+            UserDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        usuarioActualizado.Email.Should().Be("updated@example.com");
     }
 
     [Test]
@@ -229,7 +247,7 @@ public class UserHandlerIntegrationTests {
         Result<UserDto, DomainError> result = await _mediator!.Send(new UpdateUserCommand(
             999999, new UserUpdateDto { Email = "updated@example.com" }));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -237,46 +255,58 @@ public class UserHandlerIntegrationTests {
         await _mediator!.Send(new CreateUserCommand(NuevoUsuario("user1update")));
         Result<UserDto, DomainError> createResult =
             await _mediator.Send(new CreateUserCommand(NuevoUsuario("user2update")));
-        createResult.IsSuccess.Should().BeTrue();
+        var usuarioCreado = createResult switch {
+            UserDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
 
         Result<UserDto, DomainError> result = await _mediator.Send(new UpdateUserCommand(
-            createResult.Value.Id, new UserUpdateDto { Email = "user1update@example.com" }));
+            usuarioCreado.Id, new UserUpdateDto { Email = "user1update@example.com" }));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
     public async Task Delete_ConUsuarioExistente_EliminaUsuario() {
         Result<UserDto, DomainError> createResult =
             await _mediator!.Send(new CreateUserCommand(NuevoUsuario("deletetest")));
-        createResult.IsSuccess.Should().BeTrue();
+        var usuarioCreado = createResult switch {
+            UserDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
 
-        UnitResult<DomainError> result = await _mediator.Send(new DeleteUserCommand(createResult.Value.Id));
+        Result<bool, DomainError> result = await _mediator.Send(new DeleteUserCommand(usuarioCreado.Id));
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
 
-        Result<UserDto, DomainError> findResult = await _mediator.Send(new GetUserByIdQuery(createResult.Value.Id));
-        findResult.IsFailure.Should().BeTrue();
+        Result<UserDto, DomainError> findResult = await _mediator.Send(new GetUserByIdQuery(usuarioCreado.Id));
+        (findResult is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
     public async Task Delete_ConUsuarioNoExistente_RetornaNotFound() {
-        UnitResult<DomainError> result = await _mediator!.Send(new DeleteUserCommand(999999));
+        Result<bool, DomainError> result = await _mediator!.Send(new DeleteUserCommand(999999));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
     public async Task UpdateAvatar_ConUsuarioExistente_ActualizaAvatar() {
         Result<UserDto, DomainError> createResult =
             await _mediator!.Send(new CreateUserCommand(NuevoUsuario("avatartest")));
-        createResult.IsSuccess.Should().BeTrue();
+        var usuarioCreado = createResult switch {
+            UserDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
 
         Result<UserDto, DomainError> result = await _mediator.Send(new UpdateUserAvatarCommand(
-            createResult.Value.Id, "/storage/uploads/avatars/new-avatar.jpg"));
+            usuarioCreado.Id, "/storage/uploads/avatars/new-avatar.jpg"));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Avatar.Should().Be("/storage/uploads/avatars/new-avatar.jpg");
+        var avatarActualizado = result switch {
+            UserDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        avatarActualizado.Avatar.Should().Be("/storage/uploads/avatars/new-avatar.jpg");
     }
 
     [Test]
@@ -284,7 +314,7 @@ public class UserHandlerIntegrationTests {
         Result<UserDto, DomainError> result =
             await _mediator!.Send(new UpdateUserAvatarCommand(999999, "/uploads/avatars/test.jpg"));
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -292,9 +322,12 @@ public class UserHandlerIntegrationTests {
         Result<PagedResult<UserDto>, DomainError> result =
             await _mediator!.Send(new GetAllUsersPagedQuery(new UserFilterDto(null, null, null)));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.TotalCount.Should().BeGreaterThanOrEqualTo(0);
+        var pagina = result! switch {
+            PagedResult<UserDto> valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pagina.Should().NotBeNull();
+        pagina.TotalCount.Should().BeGreaterThanOrEqualTo(0);
     }
 
     [Test]
@@ -306,12 +339,15 @@ public class UserHandlerIntegrationTests {
         Result<PagedResult<UserDto>, DomainError> result =
             await _mediator!.Send(new GetAllUsersPagedQuery(new UserFilterDto(null, null, null, 0, 3)));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().HaveCountLessThanOrEqualTo(3);
-        result.Value.TotalCount.Should().BeGreaterThanOrEqualTo(5);
-        result.Value.Page.Should().Be(1);
-        result.Value.PageSize.Should().Be(3);
+        var pagina = result! switch {
+            PagedResult<UserDto> valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pagina.Should().NotBeNull();
+        pagina.Items.Should().HaveCountLessThanOrEqualTo(3);
+        pagina.TotalCount.Should().BeGreaterThanOrEqualTo(5);
+        pagina.Page.Should().Be(1);
+        pagina.PageSize.Should().Be(3);
     }
 
     [Test]
@@ -323,7 +359,10 @@ public class UserHandlerIntegrationTests {
         Result<PagedResult<UserDto>, DomainError> result =
             await _mediator!.Send(new GetAllUsersPagedQuery(new UserFilterDto(null, null, null, 1, 3)));
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Page.Should().Be(2);
+        var pagina = result! switch {
+            PagedResult<UserDto> valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        pagina.Page.Should().Be(2);
     }
 }

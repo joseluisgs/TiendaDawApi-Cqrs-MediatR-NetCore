@@ -1,5 +1,5 @@
 using System.Text;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -82,10 +82,13 @@ public class FileSystemStorageServiceIntegrationTests {
         Result<string, DomainError> result = await _service.SaveFileAsync(file, folder);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNullOrEmpty();
-        result.Value.Should().Contain(folder);
-        result.Value.Should().EndWith(".jpg");
+        string ruta = result switch {
+            string v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        ruta.Should().NotBeNullOrEmpty();
+        ruta.Should().Contain(folder);
+        ruta.Should().EndWith(".jpg");
     }
 
     [Test]
@@ -99,9 +102,15 @@ public class FileSystemStorageServiceIntegrationTests {
         Result<string, DomainError> result2 = await _service.SaveFileAsync(file2, "multi-test");
 
         // Assert
-        result1.IsSuccess.Should().BeTrue();
-        result2.IsSuccess.Should().BeTrue();
-        result1.Value.Should().NotBe(result2.Value);
+        string ruta1 = result1 switch {
+            string v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        string ruta2 = result2 switch {
+            string v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        ruta1.Should().NotBe(ruta2);
     }
 
     [Test]
@@ -114,8 +123,11 @@ public class FileSystemStorageServiceIntegrationTests {
         Result<string, DomainError> result = await _service.SaveFileAsync(file, newFolder);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Contain(newFolder);
+        string ruta = result switch {
+            string v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        ruta.Should().Contain(newFolder);
     }
 
     [Test]
@@ -129,9 +141,15 @@ public class FileSystemStorageServiceIntegrationTests {
         Result<string, DomainError> result2 = await _service.SaveFileAsync(file2, "override-test");
 
         // Assert
-        result1.IsSuccess.Should().BeTrue();
-        result2.IsSuccess.Should().BeTrue();
-        result1.Value.Should().NotBe(result2.Value);
+        string ruta1 = result1 switch {
+            string v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        string ruta2 = result2 switch {
+            string v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        ruta1.Should().NotBe(ruta2);
     }
 
     [Test]
@@ -139,13 +157,16 @@ public class FileSystemStorageServiceIntegrationTests {
         // Arrange
         IFormFile file = CreateMockFile("to-delete.jpg", "image/jpeg", 1024);
         Result<string, DomainError> saveResult = await _service.SaveFileAsync(file, "delete-test");
-        saveResult.IsSuccess.Should().BeTrue();
+        string ruta = saveResult switch {
+            string v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
 
         // Act
-        Result<bool, DomainError> deleteResult = await _service.DeleteFileAsync(saveResult.Value);
+        Result<bool, DomainError> deleteResult = await _service.DeleteFileAsync(ruta);
 
         // Assert
-        deleteResult.IsSuccess.Should().BeTrue();
+        (deleteResult is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -154,7 +175,7 @@ public class FileSystemStorageServiceIntegrationTests {
         Result<bool, DomainError> result = await _service.DeleteFileAsync("/uploads/nonexistent/file.jpg");
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -223,7 +244,7 @@ public class FileSystemStorageServiceIntegrationTests {
         Result<string, DomainError> result = await _service.SaveFileAsync(file, "validation-test");
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -235,7 +256,7 @@ public class FileSystemStorageServiceIntegrationTests {
         Result<string, DomainError> result = await _service.SaveFileAsync(file, "validation-test");
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -247,7 +268,7 @@ public class FileSystemStorageServiceIntegrationTests {
         Result<string, DomainError> result = await _service.SaveFileAsync(file, "validation-test");
 
         // Assert
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -259,6 +280,6 @@ public class FileSystemStorageServiceIntegrationTests {
         Result<string, DomainError> result = await _service.SaveFileAsync(file, "validation-test");
 
         // Assert
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

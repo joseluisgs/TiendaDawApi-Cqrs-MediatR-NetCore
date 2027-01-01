@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -22,7 +22,7 @@ public class EstadisticasControllerTests {
 
     public EstadisticasControllerTests() {
         _mockService.Setup(s => s.ResumenAsync(It.IsAny<DateTime?>(), It.IsAny<DateTime?>()))
-            .ReturnsAsync(Result.Success<ResumenEstadisticasDto, DomainError>(
+            .ReturnsAsync(
                 new ResumenEstadisticasDto(
                     new PeriodoDto(new DateTime(2026, 1, 1), new DateTime(2026, 11, 1), 305),
                     new ResumenVentasDto(0, 0, 0, 0, 0, 0, 0),
@@ -30,11 +30,11 @@ public class EstadisticasControllerTests {
                     new ResumenProductosDto(0, 0, 0, 0, 0, 0, 0, 0, 0),
                     new ResumenCategoriasDto(0, 0),
                     new ResumenUsuariosDto(0, 0, 0),
-                    null)));
+                    null));
 
         _mockService.Setup(s => s.VentasAsync(It.IsAny<DateTime?>(), It.IsAny<DateTime?>(), It.IsAny<string>()))
-            .ReturnsAsync(Result.Failure<VentasSerieDto, DomainError>(
-                ValidationError.Create("La agrupación 'trimestre' no es válida: usa dia, semana o mes")));
+            .ReturnsAsync(
+                ValidationError.Create("La agrupación 'trimestre' no es válida: usa dia, semana o mes"));
 
         _controller = new EstadisticasController(
             _mockService.Object, Mock.Of<ILogger<EstadisticasController>>()) {
@@ -59,8 +59,8 @@ public class EstadisticasControllerTests {
         // el test de éxito recibiría este fallo (NUnit comparte la instancia).
         var desde = new DateTime(2026, 12, 31);
         _mockService.Setup(s => s.ResumenAsync(desde, It.IsAny<DateTime?>()))
-            .ReturnsAsync(Result.Failure<ResumenEstadisticasDto, DomainError>(
-                ValidationError.Create("La fecha desde no puede ser posterior a hasta")));
+            .ReturnsAsync(
+                ValidationError.Create("La fecha desde no puede ser posterior a hasta"));
 
         ActionResult<ResumenEstadisticasDto> resultado = await _controller.Resumen(desde, null);
 
@@ -79,9 +79,9 @@ public class EstadisticasControllerTests {
     public async Task ProductosMasVendidos_PasaLosParametrosAlServicio() {
         _mockService.Setup(s => s.ProductosMasVendidosAsync(
                 It.IsAny<DateTime?>(), It.IsAny<DateTime?>(), It.IsAny<string>(), It.IsAny<int>()))
-            .ReturnsAsync(Result.Success<ProductosMasVendidosDto, DomainError>(
+            .ReturnsAsync(
                 new ProductosMasVendidosDto(
-                    new PeriodoDto(null, null, 0), "recaudacion", [], new TotalesDto(0, 0, 0, 0))));
+                    new PeriodoDto(null, null, 0), "recaudacion", [], new TotalesDto(0, 0, 0, 0)));
 
         await _controller.ProductosMasVendidos(null, null, "recaudacion", 5);
 
@@ -91,8 +91,8 @@ public class EstadisticasControllerTests {
     [Test]
     public async Task Precios_ConSerieNoEncontrada_Retorna404() {
         _mockService.Setup(s => s.PreciosAsync(It.IsAny<long>(), It.IsAny<DateTime?>(), It.IsAny<DateTime?>()))
-            .ReturnsAsync(Result.Failure<PreciosEstadisticasDto, DomainError>(
-                NotFoundError.FromId(999, "Producto")));
+            .ReturnsAsync(
+                NotFoundError.FromId(999, "Producto"));
 
         ActionResult<PreciosEstadisticasDto> resultado = await _controller.Precios(999, null, null);
 
@@ -102,8 +102,8 @@ public class EstadisticasControllerTests {
     [Test]
     public async Task Inventario_PasaElUmbralDeStockAlServicio() {
         _mockService.Setup(s => s.InventarioAsync(It.IsAny<int>()))
-            .ReturnsAsync(Result.Success<InventarioDto, DomainError>(
-                new InventarioDto(8, new InventarioResumenDto(0, 0, 0, 0, 0, 0, 0), [], [], [])));
+            .ReturnsAsync(
+                new InventarioDto(8, new InventarioResumenDto(0, 0, 0, 0, 0, 0, 0), [], [], []));
 
         await _controller.Inventario(8);
 

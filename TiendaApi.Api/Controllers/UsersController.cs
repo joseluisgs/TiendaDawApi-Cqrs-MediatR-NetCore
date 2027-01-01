@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Asp.Versioning;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -52,17 +52,17 @@ public class UsersController(IMediator mediator, ILogger<UsersController> logger
         logger.LogInformation("Obteniendo todos los usuarios - Página: {Page}, Tamaño: {Size}", page, size);
         var filter = new UserFilterDto(username, email, isDeleted, page, size, sortBy, direction);
         Result<PagedResult<UserDto>, DomainError> resultado = await mediator.Send(new GetAllUsersPagedQuery(filter));
-        return resultado.Match(
-            pagedResult => {
-                string linkHeader = PaginationLinksHelper.CreateLinkHeader(pagedResult, Request, sortBy, direction);
-                if (!string.IsNullOrEmpty(linkHeader)) {
-                    Response.Headers.Append("Link", linkHeader);
-                }
+        if (resultado is not PagedResult<UserDto> pagedResult) {
+            return new ObjectResult(new { message = resultado is DomainError error ? error.Message : "Error interno" })
+                { StatusCode = StatusCodes.Status500InternalServerError };
+        }
 
-                return (ActionResult<PagedResult<UserDto>>)pagedResult;
-            },
-            error => (ActionResult<PagedResult<UserDto>>)new ObjectResult(new { message = error.Message })
-                { StatusCode = StatusCodes.Status500InternalServerError });
+        string linkHeader = PaginationLinksHelper.CreateLinkHeader(pagedResult, Request, sortBy, direction);
+        if (!string.IsNullOrEmpty(linkHeader)) {
+            Response.Headers.Append("Link", linkHeader);
+        }
+
+        return pagedResult;
     }
 
     /// <summary>
@@ -78,9 +78,10 @@ public class UsersController(IMediator mediator, ILogger<UsersController> logger
     public async Task<ActionResult<UserDto>> GetById(long id) {
         logger.LogInformation("Obteniendo usuario con ID: {Id}", id);
         Result<UserDto, DomainError> resultado = await mediator.Send(new GetUserByIdQuery(id));
-        return resultado.Match(
-            usuario => usuario,
-            error => error.ToHttpResult<UserDto>());
+        return resultado switch {
+            UserDto usuario => usuario,
+            DomainError error => error.ToHttpResult<UserDto>()
+        };
     }
 
     /// <summary>
@@ -97,9 +98,10 @@ public class UsersController(IMediator mediator, ILogger<UsersController> logger
     public async Task<ActionResult<UserDto>> Create([FromBody] RegisterDto dto) {
         logger.LogInformation("Creando nuevo usuario: {Username}", dto.Username);
         Result<UserDto, DomainError> resultado = await mediator.Send(new CreateUserCommand(dto));
-        return resultado.Match(
-            usuario => CreatedAtAction(nameof(GetById), new { id = usuario.Id }, usuario),
-            error => error.ToHttpResult<UserDto>());
+        return resultado switch {
+            UserDto usuario => CreatedAtAction(nameof(GetById), new { id = usuario.Id }, usuario),
+            DomainError error => error.ToHttpResult<UserDto>()
+        };
     }
 
     /// <summary>
@@ -118,9 +120,10 @@ public class UsersController(IMediator mediator, ILogger<UsersController> logger
     public async Task<ActionResult<UserDto>> Update(long id, [FromBody] UserUpdateDto dto) {
         logger.LogInformation("Actualizando usuario con ID: {Id}", id);
         Result<UserDto, DomainError> resultado = await mediator.Send(new UpdateUserCommand(id, dto));
-        return resultado.Match(
-            usuario => usuario,
-            error => error.ToHttpResult<UserDto>());
+        return resultado switch {
+            UserDto usuario => usuario,
+            DomainError error => error.ToHttpResult<UserDto>()
+        };
     }
 
     /// <summary>
@@ -148,9 +151,10 @@ public class UsersController(IMediator mediator, ILogger<UsersController> logger
         }
 
         Result<UserDto, DomainError> resultado = await mediator.Send(new UpdateUserAvatarCommand(id, dto.AvatarUrl));
-        return resultado.Match(
-            usuario => usuario,
-            error => error.ToHttpResult<UserDto>());
+        return resultado switch {
+            UserDto usuario => usuario,
+            DomainError error => error.ToHttpResult<UserDto>()
+        };
     }
 
     /// <summary>
@@ -165,16 +169,18 @@ public class UsersController(IMediator mediator, ILogger<UsersController> logger
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> Delete(long id) {
         logger.LogInformation("Eliminando usuario con ID: {Id}", id);
-        UnitResult<DomainError> resultado = await mediator.Send(new DeleteUserCommand(id));
-        if (resultado.IsSuccess) {
-            return NoContent();
-        }
-
-        DomainError error = resultado.Error;
-        return error switch {
-            NotFoundError => NotFound(new { message = error.Message }),
-            ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
-            _ => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+        Result<bool, DomainError> resultado = await mediator.Send(new DeleteUserCommand(id));
+        return resultado switch {
+            bool => NoContent(),
+            DomainError error => error switch {
+                NotFoundError => NotFound(new { message = error.Message }),
+                ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
+                ValidationError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                ConflictError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                BusinessRuleError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                UnauthorizedError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                InternalError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+            }
         };
     }
 
@@ -192,9 +198,10 @@ public class UsersController(IMediator mediator, ILogger<UsersController> logger
         }
 
         Result<UserDto, DomainError> resultado = await mediator.Send(new GetUserByIdQuery(userId));
-        return resultado.Match(
-            usuario => usuario,
-            error => error.ToHttpResult<UserDto>());
+        return resultado switch {
+            UserDto usuario => usuario,
+            DomainError error => error.ToHttpResult<UserDto>()
+        };
     }
 
     /// <summary>
@@ -216,9 +223,10 @@ public class UsersController(IMediator mediator, ILogger<UsersController> logger
         logger.LogInformation("Usuario {UserId} actualizando su perfil", userId);
 
         Result<UserDto, DomainError> resultado = await mediator.Send(new UpdateUserCommand(userId, dto));
-        return resultado.Match(
-            usuario => usuario,
-            error => error.ToHttpResult<UserDto>());
+        return resultado switch {
+            UserDto usuario => usuario,
+            DomainError error => error.ToHttpResult<UserDto>()
+        };
     }
 
     /// <summary>
@@ -236,16 +244,18 @@ public class UsersController(IMediator mediator, ILogger<UsersController> logger
 
         logger.LogInformation("Usuario {UserId} eliminando su cuenta", userId);
 
-        UnitResult<DomainError> resultado = await mediator.Send(new DeleteUserCommand(userId));
-        if (resultado.IsSuccess) {
-            return NoContent();
-        }
-
-        DomainError error = resultado.Error;
-        return error switch {
-            NotFoundError => NotFound(new { message = error.Message }),
-            ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
-            _ => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+        Result<bool, DomainError> resultado = await mediator.Send(new DeleteUserCommand(userId));
+        return resultado switch {
+            bool => NoContent(),
+            DomainError error => error switch {
+                NotFoundError => NotFound(new { message = error.Message }),
+                ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
+                ValidationError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                ConflictError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                BusinessRuleError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                UnauthorizedError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message }),
+                InternalError => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+            }
         };
     }
 
@@ -270,9 +280,10 @@ public class UsersController(IMediator mediator, ILogger<UsersController> logger
 
         Result<UserDto, DomainError>
             resultado = await mediator.Send(new UpdateUserAvatarCommand(userId, dto.AvatarUrl));
-        return resultado.Match(
-            usuario => usuario,
-            error => error.ToHttpResult<UserDto>());
+        return resultado switch {
+            UserDto usuario => usuario,
+            DomainError error => error.ToHttpResult<UserDto>()
+        };
     }
 
     /// <summary>

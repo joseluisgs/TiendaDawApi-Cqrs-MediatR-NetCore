@@ -5,7 +5,7 @@
 @using ClientBlazor.Cliente.DTOs.GraphQL
 @using ClientBlazor.Cliente.Domain.Errors
 @using ClientBlazor.Cliente.State.Notifications
-@using CSharpFunctionalExtensions
+@using ClientBlazor.Cliente.Results
 @using System.Text.Json
 @using System.Reactive.Linq
 @using System.Collections.Generic
@@ -151,12 +151,15 @@
         isExecuting = true; responseText = "";
         try {
             var result = (tipo == "query") ? await GraphQLService.ExecuteQueryAsync<object>(query) : await GraphQLService.ExecuteMutationAsync<object>(query);
-            if (result.IsSuccess) {
-                responseText = JsonSerializer.Serialize(result.Value, new JsonSerializerOptions { WriteIndented = true });
-                NotificationStore.Success("Operacion exitosa");
-            } else {
-                responseText = "ERROR: " + result.Error.Message;
-                NotificationStore.Error(result.Error.Message);
+            switch (result) {
+                case DomainError error:
+                    responseText = "ERROR: " + error.Message;
+                    NotificationStore.Error(error.Message);
+                    break;
+                case object valor:
+                    responseText = JsonSerializer.Serialize(valor, new JsonSerializerOptions { WriteIndented = true });
+                    NotificationStore.Success("Operacion exitosa");
+                    break;
             }
         } catch (Exception ex) { responseText = "ERROR: " + ex.Message; }
         finally { isExecuting = false; }

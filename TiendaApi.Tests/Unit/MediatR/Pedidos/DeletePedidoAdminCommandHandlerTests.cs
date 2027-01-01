@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.OutputCaching;
@@ -26,10 +26,10 @@ public class DeletePedidoAdminCommandHandlerTests {
         var handler = new DeletePedidoAdminCommandHandler(repository.Object, mediator.Object, cacheService.Object,
             Mock.Of<IOutputCacheStore>());
 
-        UnitResult<DomainError> result =
+        Result<bool, DomainError> result =
             await handler.Handle(new DeletePedidoAdminCommand("PED-2024-0001"), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -43,9 +43,9 @@ public class DeletePedidoAdminCommandHandlerTests {
         var handler = new DeletePedidoAdminCommandHandler(repository.Object, mediator.Object, cacheService.Object,
             Mock.Of<IOutputCacheStore>());
 
-        UnitResult<DomainError> result =
+        Result<bool, DomainError> result =
             await handler.Handle(new DeletePedidoAdminCommand("PED-9999-9999"), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
@@ -37,7 +37,7 @@ public class CreateProductoCommandHandlerTests {
         Result<ProductoDto, DomainError> result =
             await handler.Handle(new CreateProductoCommand(dto), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
         mediator.Verify(m => m.Publish(It.IsAny<ProductoCreadoNotification>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -59,7 +59,7 @@ public class CreateProductoCommandHandlerTests {
         Result<ProductoDto, DomainError> result =
             await handler.Handle(new CreateProductoCommand(dto), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
         repository.Verify(r => r.SaveAsync(It.IsAny<Producto>()), Times.Never);
         mediator.Verify(m => m.Publish(It.IsAny<ProductoCreadoNotification>(), It.IsAny<CancellationToken>()),
             Times.Never);

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.OutputCaching;
@@ -52,7 +52,7 @@ public class UpdatePedidoEstadoCommandHandlerTests {
             await handler.Handle(new UpdatePedidoEstadoCommand("PED-2024-0001", PedidoEstado.ENVIADO),
                 CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -68,7 +68,7 @@ public class UpdatePedidoEstadoCommandHandlerTests {
             await handler.Handle(new UpdatePedidoEstadoCommand("PED-2024-0001", "EstadoInvalido"),
                 CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -86,6 +86,6 @@ public class UpdatePedidoEstadoCommandHandlerTests {
             await handler.Handle(new UpdatePedidoEstadoCommand("PED-9999-9999", PedidoEstado.ENVIADO),
                 CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

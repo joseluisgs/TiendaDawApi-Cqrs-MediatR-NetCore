@@ -15,7 +15,6 @@
     <PackageReference Include="Refit" />
     <PackageReference Include="Refit.HttpClientFactory" />
     <PackageReference Include="System.Reactive" />
-    <PackageReference Include="CSharpFunctionalExtensions" />
   </ItemGroup>
 
 </Project>

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.OutputCaching;
 using Serilog;
@@ -36,19 +36,24 @@ public class UpdateProductoImageCommandHandler(
         UpdateProductoImageCommand request, CancellationToken cancellationToken) {
         Producto? producto = await repository.FindByIdAsync(request.Id);
         if (producto is null) {
-            return Result.Failure<ProductoDto, DomainError>(ProductoError.NotFound(request.Id));
+            return ProductoError.NotFound(request.Id);
         }
 
         Result<string, DomainError> saveResult = await storageService.SaveFileAsync(request.Image, "productos");
-        if (saveResult.IsFailure) {
-            return Result.Failure<ProductoDto, DomainError>(saveResult.Error);
+        if (saveResult is DomainError saveError) {
+            return saveError;
         }
+
+        string imagenNueva = saveResult switch {
+            string ruta => ruta,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
 
         if (producto.IsLocalImage() && !string.IsNullOrWhiteSpace(producto.Imagen)) {
             await storageService.DeleteFileAsync(producto.Imagen);
         }
 
-        producto.Imagen = saveResult.Value;
+        producto.Imagen = imagenNueva;
         Producto updated = await repository.UpdateAsync(producto);
         ProductoDto dto = updated.ToDto();
 
@@ -64,6 +69,6 @@ public class UpdateProductoImageCommandHandler(
         Log.Information("Notificación publicada y caché invalidada para producto imagen actualizada ID: {ProductoId}",
             dto.Id);
 
-        return Result.Success<ProductoDto, DomainError>(dto);
+        return dto;
     }
 }

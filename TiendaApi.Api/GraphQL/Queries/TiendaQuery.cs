@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using HotChocolate.Authorization;
 using MediatR;
 using TiendaApi.Api.Dtos.Categorias;
@@ -29,11 +29,10 @@ public class TiendaQuery {
         CancellationToken ct = default) {
         Result<IReadOnlyList<ProductoDto>, DomainError>
             result = await mediator.Send(new GetAllProductosListQuery(), ct);
-        if (result.IsFailure) {
-            throw new Exception(result.Error.Message);
-        }
-
-        return result.Value;
+        return result switch {
+            IReadOnlyList<ProductoDto> productos => productos,
+            DomainError error => throw new Exception(error.Message)
+        };
     }
 
     /// <summary>Obtiene un producto por ID.</summary>
@@ -46,11 +45,10 @@ public class TiendaQuery {
         [Service] IMediator mediator,
         CancellationToken ct = default) {
         Result<ProductoDto, DomainError> result = await mediator.Send(new GetProductoByIdQuery(id), ct);
-        if (result.IsFailure) {
-            return null;
-        }
-
-        return result.Value;
+        return result switch {
+            ProductoDto valor => valor,
+            DomainError => null
+        };
     }
 
     /// <summary>Obtiene productos paginados.</summary>
@@ -76,12 +74,12 @@ public class TiendaQuery {
 
         Result<PagedResult<ProductoDto>, DomainError>
             result = await mediator.Send(new GetAllProductosQuery(filter), ct);
-        if (result.IsFailure) {
-            throw new Exception(result.Error.Message);
-        }
 
         // GraphQL devuelve Page = parámetro recibido (1-based)
-        return result.Value with { Page = page };
+        return result switch {
+            PagedResult<ProductoDto> paginado => paginado with { Page = page },
+            DomainError error => throw new Exception(error.Message)
+        };
     }
 
     /// <summary>Obtiene todas las categorías.</summary>
@@ -93,11 +91,10 @@ public class TiendaQuery {
         CancellationToken ct = default) {
         Result<IReadOnlyList<CategoriaDto>, DomainError> result =
             await mediator.Send(new GetAllCategoriasListQuery(), ct);
-        if (result.IsFailure) {
-            throw new Exception(result.Error.Message);
-        }
-
-        return result.Value;
+        return result switch {
+            IReadOnlyList<CategoriaDto> categorias => categorias,
+            DomainError error => throw new Exception(error.Message)
+        };
     }
 
     /// <summary>Obtiene una categoría por ID.</summary>
@@ -110,11 +107,10 @@ public class TiendaQuery {
         [Service] IMediator mediator,
         CancellationToken ct = default) {
         Result<CategoriaDto, DomainError> result = await mediator.Send(new GetCategoriaByIdQuery(id), ct);
-        if (result.IsFailure) {
-            return null;
-        }
-
-        return result.Value;
+        return result switch {
+            CategoriaDto valor => valor,
+            DomainError => null
+        };
     }
 
     /// <summary>Obtiene categorías paginadas.</summary>
@@ -137,12 +133,12 @@ public class TiendaQuery {
 
         Result<PagedResult<CategoriaDto>, DomainError> result =
             await mediator.Send(new GetAllCategoriasQuery(filter), ct);
-        if (result.IsFailure) {
-            throw new Exception(result.Error.Message);
-        }
 
         // GraphQL devuelve Page = parámetro recibido (1-based)
-        return result.Value with { Page = page };
+        return result switch {
+            PagedResult<CategoriaDto> paginado => paginado with { Page = page },
+            DomainError error => throw new Exception(error.Message)
+        };
     }
 
     /// <summary>
@@ -156,11 +152,10 @@ public class TiendaQuery {
         [Service] IMediator mediator,
         CancellationToken ct = default) {
         Result<IEnumerable<PedidoDto>, DomainError> result = await mediator.Send(new GetAllPedidosListQuery(), ct);
-        if (result.IsFailure) {
-            throw new Exception(result.Error.Message);
-        }
-
-        return result.Value.ToList();
+        return result switch {
+            IEnumerable<PedidoDto> pedidos => pedidos.ToList(),
+            DomainError error => throw new Exception(error.Message)
+        };
     }
 
     /// <summary>
@@ -185,10 +180,9 @@ public class TiendaQuery {
         }
 
         Result<IEnumerable<PedidoDto>, DomainError> result = await mediator.Send(new GetMyPedidosQuery(userId), ct);
-        if (result.IsFailure) {
-            throw new Exception(result.Error.Message);
-        }
-
-        return result.Value.ToList();
+        return result switch {
+            IEnumerable<PedidoDto> pedidos => pedidos.ToList(),
+            DomainError error => throw new Exception(error.Message)
+        };
     }
 }

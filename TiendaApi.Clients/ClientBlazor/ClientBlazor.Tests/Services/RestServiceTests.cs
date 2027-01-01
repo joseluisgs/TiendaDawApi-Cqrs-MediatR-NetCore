@@ -48,8 +48,11 @@ public class RestServiceTests {
         var result = await _restService.GetProductosAsync(new ProductoFilterDto());
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEquivalentTo(pagedResult);
+        var obtenido = result switch {
+            PagedResult<ProductoDto> valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        obtenido.Should().BeEquivalentTo(pagedResult);
     }
 
     /// <summary>
@@ -71,8 +74,8 @@ public class RestServiceTests {
         var result = await _restService.GetProductoByIdAsync(1);
 
         // Assert
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be(NetworkErrors.NotFound.Code);
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Code.Should().Be(NetworkErrors.NotFound.Code);
     }
 
     /// <summary>
@@ -91,8 +94,11 @@ public class RestServiceTests {
         var result = await _restService.CreateProductoAsync(request);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Nombre.Should().Be("Nuevo");
+        var producto = result switch {
+            ProductoDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        producto.Nombre.Should().Be("Nuevo");
         _clientMock.Verify(c => c.CreateProductoAsync(request), Times.Once);
     }
 
@@ -109,8 +115,11 @@ public class RestServiceTests {
         var result = await _restService.DeleteProductoAsync(1);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeTrue();
+        var eliminado = result switch {
+            bool valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        eliminado.Should().BeTrue();
     }
 
     /// <summary>
@@ -126,8 +135,8 @@ public class RestServiceTests {
         var result = await _restService.GetProductosAsync(new ProductoFilterDto());
 
         // Assert
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be(NetworkErrors.ConnectionFailed.Code);
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Code.Should().Be(NetworkErrors.ConnectionFailed.Code);
     }
 
     /// <summary>
@@ -143,7 +152,7 @@ public class RestServiceTests {
         var result = await _restService.GetCategoriasAsync(new ClientBlazor.Cliente.DTOs.Categorias.CategoriaFilterDto());
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     /// <summary>
@@ -159,7 +168,7 @@ public class RestServiceTests {
         var result = await _restService.GetCategoriaByIdAsync(1);
 
         // Assert
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be(NetworkErrors.NotFound.Code);
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Code.Should().Be(NetworkErrors.NotFound.Code);
     }
 }

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.OutputCaching;
 using TiendaApi.Api.Errors;
@@ -13,7 +13,7 @@ namespace TiendaApi.Api.MediatR.Categorias.Commands;
 ///     Comando para eliminar una categoría.
 /// </summary>
 public record DeleteCategoriaCommand(long Id)
-    : IRequest<UnitResult<DomainError>>;
+    : IRequest<Result<bool, DomainError>>;
 
 /// <summary>
 ///     Handler del comando DeleteCategoriaCommand.
@@ -22,18 +22,18 @@ public class DeleteCategoriaCommandHandler(
     ICategoriaRepository repository,
     ICacheService cacheService,
     IOutputCacheStore outputCacheStore)
-    : IRequestHandler<DeleteCategoriaCommand, UnitResult<DomainError>> {
+    : IRequestHandler<DeleteCategoriaCommand, Result<bool, DomainError>> {
     /// <inheritdoc />
-    public async Task<UnitResult<DomainError>> Handle(
+    public async Task<Result<bool, DomainError>> Handle(
         DeleteCategoriaCommand request, CancellationToken cancellationToken) {
         Categoria? categoria = await repository.FindByIdAsync(request.Id);
         if (categoria is null) {
-            return UnitResult.Failure<DomainError>(CategoriaError.NotFound(request.Id));
+            return CategoriaError.NotFound(request.Id);
         }
 
         int productosCount = await repository.CountProductosAsync(request.Id);
         if (productosCount > 0) {
-            return UnitResult.Failure<DomainError>(CategoriaError.TieneProductos(request.Id, productosCount));
+            return CategoriaError.TieneProductos(request.Id, productosCount);
         }
 
         await repository.DeleteAsync(request.Id);
@@ -42,6 +42,6 @@ public class DeleteCategoriaCommandHandler(
         await outputCacheStore.EvictByTagAsync("categorias", cancellationToken);
 
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 }

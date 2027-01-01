@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
@@ -36,7 +36,7 @@ public class UpdateProductoCommandHandlerTests {
         Result<ProductoDto, DomainError> result =
             await handler.Handle(new UpdateProductoCommand(1, dto), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -56,6 +56,6 @@ public class UpdateProductoCommandHandlerTests {
         Result<ProductoDto, DomainError> result =
             await handler.Handle(new UpdateProductoCommand(999, dto), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

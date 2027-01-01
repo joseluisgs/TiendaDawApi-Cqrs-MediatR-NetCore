@@ -6,7 +6,7 @@
 @using ClientBlazor.Cliente.DTOs.Common
 @using ClientBlazor.Cliente.Domain.Errors
 @using ClientBlazor.Cliente.State.Notifications
-@using CSharpFunctionalExtensions
+@using ClientBlazor.Cliente.Results
 @using System.Text.Json
 
 @inject IRestService RestService
@@ -143,15 +143,16 @@
                 ? await ExecuteProductoOperation() 
                 : await ExecuteCategoriaOperation();
 
-            if (result.IsSuccess)
+            switch (result)
             {
-                responseText = JsonSerializer.Serialize(result.Value, new JsonSerializerOptions { WriteIndented = true });
-                NotificationStore.Success("Operación exitosa");
-            }
-            else
-            {
-                responseText = $"ERROR: {result.Error.Message}";
-                NotificationStore.Error(result.Error.Message);
+                case DomainError error:
+                    responseText = $"ERROR: {error.Message}";
+                    NotificationStore.Error(error.Message);
+                    break;
+                case object valor:
+                    responseText = JsonSerializer.Serialize(valor, new JsonSerializerOptions { WriteIndented = true });
+                    NotificationStore.Success("Operación exitosa");
+                    break;
             }
         }
         catch (Exception ex) { responseText = $"ERROR: {ex.Message}"; }
@@ -160,24 +161,45 @@
 
     private async Task<Result<object, DomainError>> ExecuteProductoOperation()
     {
-        return operacion switch
+        switch (operacion)
         {
-            "get-list" => (await RestService.GetProductosAsync(new ProductoFilterDto())).Map(v => (object)v),
-            "get-by-id" => (await RestService.GetProductoByIdAsync(id)).Map(v => (object)v),
-            "post" => (await RestService.CreateProductoAsync(JsonSerializer.Deserialize<ProductoRequestDto>(jsonBody)!)).Map(v => (object)v),
-            "put" => (await RestService.UpdateProductoAsync(id, JsonSerializer.Deserialize<ProductoRequestDto>(jsonBody)!)).Map(v => (object)v),
-            "delete" => (await RestService.DeleteProductoAsync(id)).Map(v => (object)v),
-            _ => throw new NotSupportedException()
-        };
+            case "get-list": {
+                var resultado = await RestService.GetProductosAsync(new ProductoFilterDto());
+                return resultado switch { PagedResult<ProductoDto> v => v, DomainError e => e };
+            }
+            case "get-by-id": {
+                var resultado = await RestService.GetProductoByIdAsync(id);
+                return resultado switch { ProductoDto v => v, DomainError e => e };
+            }
+            case "post": {
+                var resultado = await RestService.CreateProductoAsync(JsonSerializer.Deserialize<ProductoRequestDto>(jsonBody)!);
+                return resultado switch { ProductoDto v => v, DomainError e => e };
+            }
+            case "put": {
+                var resultado = await RestService.UpdateProductoAsync(id, JsonSerializer.Deserialize<ProductoRequestDto>(jsonBody)!);
+                return resultado switch { ProductoDto v => v, DomainError e => e };
+            }
+            case "delete": {
+                var resultado = await RestService.DeleteProductoAsync(id);
+                return resultado switch { bool v => v, DomainError e => e };
+            }
+            default: throw new NotSupportedException();
+        }
     }
 
     private async Task<Result<object, DomainError>> ExecuteCategoriaOperation()
     {
-        return operacion switch
+        switch (operacion)
         {
-            "get-list" => (await RestService.GetCategoriasAsync(new CategoriaFilterDto())).Map(v => (object)v),
-            "get-by-id" => (await RestService.GetCategoriaByIdAsync(id)).Map(v => (object)v),
-            _ => throw new NotSupportedException()
-        };
+            case "get-list": {
+                var resultado = await RestService.GetCategoriasAsync(new CategoriaFilterDto());
+                return resultado switch { PagedResult<CategoriaDto> v => v, DomainError e => e };
+            }
+            case "get-by-id": {
+                var resultado = await RestService.GetCategoriaByIdAsync(id);
+                return resultado switch { CategoriaDto v => v, DomainError e => e };
+            }
+            default: throw new NotSupportedException();
+        }
     }
 }

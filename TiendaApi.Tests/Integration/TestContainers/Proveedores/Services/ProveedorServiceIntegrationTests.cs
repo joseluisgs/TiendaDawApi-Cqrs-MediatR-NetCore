@@ -1,5 +1,5 @@
 using System.Threading.Channels;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -120,8 +120,11 @@ public class ProveedorServiceIntegrationTests {
     public async Task FindAllAsync_SinProveedores_RetornaListaVacia() {
         Result<IEnumerable<ProveedorDto>, DomainError> result = await _proveedorService!.FindAllAsync();
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
+        IEnumerable<ProveedorDto> proveedores = result switch {
+            IEnumerable<ProveedorDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        proveedores.Should().NotBeNull();
     }
 
     [Test]
@@ -130,9 +133,12 @@ public class ProveedorServiceIntegrationTests {
 
         Result<ProveedorDto, DomainError> result = await _proveedorService!.CreateAsync(dto);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Codigo.Should().HaveLength(IdYouTube.Longitud);
-        IdYouTube.EsValido(result.Value.Codigo).Should().BeTrue("el código generado debe ser un ID válido");
+        ProveedorDto proveedor = result switch {
+            ProveedorDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        proveedor.Codigo.Should().HaveLength(IdYouTube.Longitud);
+        IdYouTube.EsValido(proveedor.Codigo).Should().BeTrue("el código generado debe ser un ID válido");
     }
 
     [Test]
@@ -141,8 +147,11 @@ public class ProveedorServiceIntegrationTests {
 
         Result<ProveedorDto, DomainError> result = await _proveedorService!.CreateAsync(dto);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Codigo.Should().Be("Explicito01");
+        ProveedorDto proveedor = result switch {
+            ProveedorDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        proveedor.Codigo.Should().Be("Explicito01");
     }
 
     [Test]
@@ -151,7 +160,7 @@ public class ProveedorServiceIntegrationTests {
 
         Result<ProveedorDto, DomainError> result = await _proveedorService!.CreateAsync(dto);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
@@ -161,8 +170,8 @@ public class ProveedorServiceIntegrationTests {
         Result<ProveedorDto, DomainError> segundo = await _proveedorService.CreateAsync(
             new ProveedorRequestDto { Codigo = "Duplicado01", Nombre = "Segundo" });
 
-        primero.IsSuccess.Should().BeTrue();
-        segundo.IsFailure.Should().BeTrue("dos proveedores no pueden compartir código");
+        (primero is DomainError).Should().BeFalse("se esperaba éxito");
+        (segundo is DomainError).Should().BeTrue("dos proveedores no pueden compartir código");
     }
 
     [Test]
@@ -173,68 +182,90 @@ public class ProveedorServiceIntegrationTests {
         Result<ProveedorDto, DomainError> segundo =
             await _proveedorService.CreateAsync(new ProveedorRequestDto { Nombre = nombre });
 
-        segundo.IsFailure.Should().BeTrue("dos proveedores no pueden compartir nombre");
+        (segundo is DomainError).Should().BeTrue("dos proveedores no pueden compartir nombre");
     }
 
     [Test]
     public async Task FindByIdAsync_ConCodigoExistente_RetornaProveedor() {
         Result<ProveedorDto, DomainError> creado = await _proveedorService!.CreateAsync(
             new ProveedorRequestDto { Nombre = "Buscable" });
-        creado.IsSuccess.Should().BeTrue();
 
-        Result<ProveedorDto, DomainError> result = await _proveedorService.FindByIdAsync(creado.Value.Codigo);
+        ProveedorDto creadoDto = creado switch {
+            ProveedorDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Nombre.Should().Be("Buscable");
+        Result<ProveedorDto, DomainError> result = await _proveedorService.FindByIdAsync(creadoDto.Codigo);
+
+        ProveedorDto proveedor = result switch {
+            ProveedorDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        proveedor.Nombre.Should().Be("Buscable");
     }
 
     [Test]
     public async Task FindByIdAsync_ConCodigoInexistente_RetornaNotFound() {
         Result<ProveedorDto, DomainError> result = await _proveedorService!.FindByIdAsync("NoExiste000");
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 
     [Test]
     public async Task UpdateAsync_ConDatosValidos_ActualizaSinCambiarElCodigo() {
         Result<ProveedorDto, DomainError> creado = await _proveedorService!.CreateAsync(
             new ProveedorRequestDto { Nombre = "Original" });
-        creado.IsSuccess.Should().BeTrue();
+
+        ProveedorDto creadoDto = creado switch {
+            ProveedorDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
 
         Result<ProveedorDto, DomainError> result = await _proveedorService.UpdateAsync(
-            creado.Value.Codigo,
+            creadoDto.Codigo,
             new ProveedorRequestDto { Nombre = "Actualizado", Contacto = "nuevo@tienda.example" });
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Codigo.Should().Be(creado.Value.Codigo, "el código es la clave y no cambia");
-        result.Value.Nombre.Should().Be("Actualizado");
-        result.Value.Contacto.Should().Be("nuevo@tienda.example");
+        ProveedorDto actualizado = result switch {
+            ProveedorDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        actualizado.Codigo.Should().Be(creadoDto.Codigo, "el código es la clave y no cambia");
+        actualizado.Nombre.Should().Be("Actualizado");
+        actualizado.Contacto.Should().Be("nuevo@tienda.example");
     }
 
     [Test]
     public async Task DeleteAsync_SinProductos_RetornaOkYDesaparece() {
         Result<ProveedorDto, DomainError> creado = await _proveedorService!.CreateAsync(
             new ProveedorRequestDto { Nombre = "Borrable" });
-        creado.IsSuccess.Should().BeTrue();
 
-        UnitResult<DomainError> delete = await _proveedorService.DeleteAsync(creado.Value.Codigo);
-        delete.IsSuccess.Should().BeTrue();
+        ProveedorDto creadoDto = creado switch {
+            ProveedorDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
 
-        Result<ProveedorDto, DomainError> find = await _proveedorService.FindByIdAsync(creado.Value.Codigo);
-        find.IsFailure.Should().BeTrue("tras el borrado lógico el proveedor no se consulta");
+        Result<bool, DomainError> delete = await _proveedorService.DeleteAsync(creadoDto.Codigo);
+        (delete is DomainError).Should().BeFalse("se esperaba éxito");
+
+        Result<ProveedorDto, DomainError> find = await _proveedorService.FindByIdAsync(creadoDto.Codigo);
+        (find is DomainError).Should().BeTrue("tras el borrado lógico el proveedor no se consulta");
     }
 
     [Test]
     public async Task DeleteAsync_ConProductosAsociados_RetornaReglaDeNegocio() {
         Result<ProveedorDto, DomainError> creado = await _proveedorService!.CreateAsync(
             new ProveedorRequestDto { Nombre = "Con Productos" });
-        creado.IsSuccess.Should().BeTrue();
 
-        await CrearProductoAsociadoAsync(creado.Value.Codigo);
+        ProveedorDto creadoDto = creado switch {
+            ProveedorDto v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
 
-        UnitResult<DomainError> delete = await _proveedorService.DeleteAsync(creado.Value.Codigo);
+        await CrearProductoAsociadoAsync(creadoDto.Codigo);
 
-        delete.IsFailure.Should().BeTrue("no se puede eliminar un proveedor con productos");
+        Result<bool, DomainError> delete = await _proveedorService.DeleteAsync(creadoDto.Codigo);
+
+        (delete is DomainError).Should().BeTrue("no se puede eliminar un proveedor con productos");
     }
 
     [Test]
@@ -249,9 +280,12 @@ public class ProveedorServiceIntegrationTests {
                 Size = 10
             });
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().Contain(p => p.Nombre == "Distribuciones Norte");
-        result.Value.Items.Should().NotContain(p => p.Nombre == "Editorial Sur");
+        PagedResult<ProveedorDto> pagina = result switch {
+            PagedResult<ProveedorDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        pagina.Items.Should().Contain(p => p.Nombre == "Distribuciones Norte");
+        pagina.Items.Should().NotContain(p => p.Nombre == "Editorial Sur");
     }
 
     /// <summary>
