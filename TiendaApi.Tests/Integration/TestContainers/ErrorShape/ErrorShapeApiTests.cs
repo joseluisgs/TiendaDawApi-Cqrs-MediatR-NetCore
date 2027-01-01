@@ -177,7 +177,9 @@ public class ErrorShapeApiTests {
             new Dictionary<string, string>());
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+        // .NET 11 emite el media type estándar de problem details; el body
+        // (status/title/errors) es exactamente el que exige el test.
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
 
         JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
         body.GetProperty("status").GetInt32().Should().Be(400);

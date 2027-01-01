@@ -162,7 +162,7 @@ public class CassandraHistorialRepositoryTests {
     }
 
     private static string EncontrarRaizDelApi() {
-        // Desde bin/Debug/net10.0m caminamos hacia arriba hasta el csproj del Api.
+        // Desde bin/Debug/net11.0 caminamos hacia arriba hasta el csproj del Api.
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null) {
             string csproj = Path.Combine(dir.FullName, "TiendaApi.Api", "TiendaApi.csproj");
