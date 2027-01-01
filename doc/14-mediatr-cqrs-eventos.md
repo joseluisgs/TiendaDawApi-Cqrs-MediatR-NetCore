@@ -246,7 +246,7 @@ public class CreateProductoCommandHandler
         
         // 3. Retornar resultado inmediatamente
         // No esperamos a que terminen los notification handlers
-        return Result.Success<ProductoDto, DomainError>(dto);
+        return dto;
     }
 }
 ```
@@ -356,7 +356,7 @@ public class CreateUserCommandHandler(
         // PUBLICAR: Los notification handlers se ejecutan en paralelo
         await mediator.Publish(new UsuarioRegistradoNotification(dto), cancellationToken);
         
-        return Result.Success<UserDto, DomainError>(dto);
+        return dto;
     }
 }
 ```
@@ -486,7 +486,7 @@ sequenceDiagram
     Notif->>Notif: PedidoCreadoSignalRHandler.Handle()
     end
     
-    Handler-->>Ctrl: Result.Success(pedidoDto)
+    Handler-->>Ctrl: pedidoDto (éxito)
     Ctrl-->>Client: 201 Created (respuesta inmediata)
     
     Note over Client: Los emails y SignalR llegan después
@@ -761,7 +761,7 @@ public class CreatePedidoCommandHandler
         // 5. INVALIDAR CACHE (acoplado)
         await _cache.RemoveAsync("pedidos:all");
         
-        return Result.Success<PedidoDto, DomainError>(pedido.ToDto());
+        return pedido.ToDto();
     }
 }
 ```
@@ -784,7 +784,7 @@ public class CreatePedidoCommandHandler
         // 2. PUBLICAR EVENTO (el handler no sabe quién escucha)
         await _mediator.Publish(new PedidoCreadoNotification(pedido.ToDto()), cancellationToken);
         
-        return Result.Success<PedidoDto, DomainError>(pedido.ToDto());
+        return pedido.ToDto();
     }
 }
 ```
@@ -1349,7 +1349,7 @@ sequenceDiagram
         Notification->>CacheHandler: Handle()
     end
     
-    CommandHandler-->>Controller: Result.Success
+    CommandHandler-->>Controller: productoDto (éxito)
     Controller-->>Client: 201 Created
     
     Note over Client: Los efectos secundarios llegan después

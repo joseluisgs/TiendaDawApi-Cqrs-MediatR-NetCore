@@ -822,8 +822,7 @@ public class JwtService
         var principal = ValidateAccessToken(accessToken);
         if (principal == null)
         {
-            return Result.Failure<TokenResponse, Error>(
-                Errors.Auth.InvalidToken);
+            return Errors.Auth.InvalidToken;
         }
 
         // Extraer user ID del token
@@ -832,24 +831,21 @@ public class JwtService
         
         if (userIdClaim == null || !long.TryParse(userIdClaim.Value, out var userId))
         {
-            return Result.Failure<TokenResponse, Error>(
-                Errors.Auth.InvalidToken);
+            return Errors.Auth.InvalidToken;
         }
 
         // Obtener usuario de base de datos
         var user = await _userManager.FindByIdAsync(userId.ToString());
         if (user == null)
         {
-            return Result.Failure<TokenResponse, Error>(
-                Errors.Auth.UsuarioNoEncontrado);
+            return Errors.Auth.UsuarioNoEncontrado;
         }
 
         // Validar refresh token
         if (user.RefreshToken != refreshToken ||
             user.RefreshTokenExpiry < DateTime.UtcNow)
         {
-            return Result.Failure<TokenResponse, Error>(
-                Errors.Auth.RefreshTokenInvalido);
+            return Errors.Auth.RefreshTokenInvalido;
         }
 
         // Generar nuevos tokens
@@ -1110,13 +1106,20 @@ public class AuthController : ControllerBase
             request.AccessToken, 
             request.RefreshToken);
 
-        if (result.IsFailure)
+        // Consumo con guardas: rama de error primero, luego extracción del valor
+        if (result is Error error)
         {
-            return Unauthorized(new ApiResponse(false, result.Error.Message));
+            return Unauthorized(new ApiResponse(false, error.Message));
+        }
+
+        if (result is not TokenResponse tokens)
+        {
+            return Unauthorized(new ApiResponse(false, 
+                "No se pudo renovar el token"));
         }
 
         return Ok(new ApiResponse<TokenResponse>(true, 
-            "Token renovado exitosamente", result.Value));
+            "Token renovado exitosamente", tokens));
     }
 
     /// <summary>
@@ -1849,23 +1852,20 @@ public class AuthService
         // Buscar usuario
         var user = await _userRepository.GetByEmailAsync(email);
         if (user == null)
-            return Result.Failure<(string, User), Error>(
-                Errors.Auth.CredencialesInvalidas);
+            return Errors.Auth.CredencialesInvalidas;
         
         // Verificar soft-delete
         if (user.IsDeleted)
-            return Result.Failure<(string, User), Error>(
-                Errors.Auth.UsuarioEliminado);
+            return Errors.Auth.UsuarioEliminado;
         
         // BCrypt directo - sin abstracciones
         if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
-            return Result.Failure<(string, User), Error>(
-                Errors.Auth.CredencialesInvalidas);
+            return Errors.Auth.CredencialesInvalidas;
         
         // Generar JWT
         var token = _jwtService.GenerateToken(user);
         
-        return Result.Success<(string, User), Error>((token, user));
+        return (token, user);
     }
     
     public async Task<Result<User, Error>> SignupAsync(SignupRequest request)
@@ -1873,8 +1873,7 @@ public class AuthService
         // Verificar email único
         var existing = await _userRepository.GetByEmailAsync(request.Email);
         if (existing != null)
-            return Result.Failure<User, Error>(
-                Errors.Auth.EmailDuplicado);
+            return Errors.Auth.EmailDuplicado;
         
         // Crear usuario con BCrypt hash
         var user = new User
@@ -2289,7 +2288,7 @@ public async Task<Result<AuthResponseDto, DomainError>> LoginExternalAsync(
     await userLoginRepository.SaveAsync(new UserLogin { ... });
 
     // 5. Generar JWT propio (mismo flujo que login normal)
-    return Result.Success(GenerateAuthResponse(user));
+    return GenerateAuthResponse(user);
 }
 ```
 
@@ -2525,7 +2524,7 @@ Los tests del switch viven en tres archivos (27 tests):
 | `AuthenticationConfigTests` | El switch selecciona el servicio correcto | Inspección de `ServiceCollection` (descriptores) |
 | `SqlSeederTests` | Seed BCrypt vs PBKDF2 según el modo | Contenedor DI mínimo + `CheckPasswordAsync` real |
 
-🎓 **Por qué Identity real en vez de mocks**: `SignInManager` tiene un constructor que Moq no puede proxyar en .NET 10, y — más importante — probar con mocks solo verificaría que *nuestro mock* devuelve true. Con Identity real validamos que la contraseña se verifica con el algoritmo correcto (PBKDF2) y que un hash BCrypt **no** pasa por `UserManager`.
+🎓 **Por qué Identity real en vez de mocks**: `SignInManager` tiene un constructor que Moq no puede proxyar en .NET 11, y — más importante — probar con mocks solo verificaría que *nuestro mock* devuelve true. Con Identity real validamos que la contraseña se verifica con el algoritmo correcto (PBKDF2) y que un hash BCrypt **no** pasa por `UserManager`.
 
 **Tests de regresión clave**:
 

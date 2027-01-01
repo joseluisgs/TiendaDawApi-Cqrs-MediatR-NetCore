@@ -34,7 +34,7 @@ Cliente **Blazor WebAssembly** completo con **4 protocolos de comunicación comp
 - ⚡ **Simulación Completa** sin backend real
 - 🔔 **Sistema de Notificaciones** consistente
 - 📖 **Código 100% Documentado** con XML Comments
-- 🏗️ **Railway Oriented Programming** con CSharpFunctionalExtensions
+- 🏗️ **Railway Oriented Programming** con union types nativos de C# 15 (sin dependencias)
 
 ---
 
@@ -1172,7 +1172,7 @@ public async Task MiPrimerTestE2E()
 ```
 
 **Características:**
-*   **Videos y Screenshots:** Se generan automáticamente en `bin/Debug/net10.0/` tras la ejecución.
+*   **Videos y Screenshots:** Se generan automáticamente en `bin/Debug/net11.0/` tras la ejecución.
 *   **Selectores Robustos:** Uso de `data-testid` y roles accesibles.
 *   **Escenarios Cubiertos:** Login, Navegación, REST API y WebSocket en tiempo real.
 
@@ -1185,7 +1185,7 @@ public async Task MiPrimerTestE2E()
 
 2.  **Instalar Navegadores:** (Solo primera vez)
     ```powershell
-    pwsh ClientBlazor.E2E/bin/Debug/net10.0/playwright.ps1 install
+    pwsh ClientBlazor.E2E/bin/Debug/net11.0/playwright.ps1 install
     ```
 
 3.  **Ejecutar Tests:**
@@ -1199,7 +1199,7 @@ public async Task MiPrimerTestE2E()
 
 ### Requisitos
 
-- .NET 10.0
+- .NET 11.0
 - Navegador moderno (Chrome, Firefox, Edge)
 
 ### Ejecución

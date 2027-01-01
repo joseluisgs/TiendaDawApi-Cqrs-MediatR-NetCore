@@ -219,7 +219,7 @@ public async Task<Result<PedidoDto, DomainError>> Handle(GetPedidoByIdQuery requ
 {
     var cacheKey = $"pedidos:{request.Id}";
     var cached = await cacheService.GetAsync<PedidoDto>(cacheKey);
-    if (cached is not null) return Result.Success<...>(cached);
+    if (cached is not null) return cached;
     // ... lógica con caché
 }
 
@@ -227,7 +227,7 @@ public async Task<Result<PedidoDto, DomainError>> Handle(GetPedidoByIdQuery requ
 public async Task<Result<IEnumerable<PedidoDto>, DomainError>> Handle(GetMyPedidosQuery request, ...)
 {
     var pedidos = await repository.FindByUserIdAsync(request.UserId);
-    return Result.Success<...>(pedidos.ToDtoList());  // directo a BD
+    return pedidos.ToDtoList();  // directo a BD
 }
 ```
 
@@ -261,7 +261,6 @@ Con CQRS y MediatR, las transacciones se manejan dentro de los Command Handlers.
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using MediatR;
-using CSharpFunctionalExtensions;
 
 public class CreatePedidoCommandHandler(
     TiendaDbContext context,
@@ -287,8 +286,7 @@ public class CreatePedidoCommandHandler(
             if (productos.Count != request.Dto.Items.Count)
             {
                 await transaction.RollbackAsync();
-                return Result.Failure<PedidoDto, DomainError>(
-                    PedidoError.ProductoNoEncontrado);
+                return PedidoError.ProductoNoEncontrado;
             }
 
             // 2. Validar stock disponible
@@ -298,11 +296,10 @@ public class CreatePedidoCommandHandler(
                 if (producto.Stock < item.Cantidad)
                 {
                     await transaction.RollbackAsync();
-                    return Result.Failure<PedidoDto, DomainError>(
-                        PedidoError.StockInsuficiente(
-                            producto.Nombre, 
-                            producto.Stock, 
-                            item.Cantidad));
+                    return PedidoError.StockInsuficiente(
+                        producto.Nombre, 
+                        producto.Stock, 
+                        item.Cantidad);
                 }
             }
 
@@ -339,14 +336,13 @@ public class CreatePedidoCommandHandler(
             logger.LogInformation("Pedido {PedidoId} creado para usuario {UsuarioId}", 
                 pedido.Id, pedido.UsuarioId);
 
-            return Result.Success<PedidoDto, DomainError>(pedido.ToDto());
+            return pedido.ToDto();
         }
         catch (Exception ex)
         {
             await transaction.RollbackAsync();
             logger.LogError(ex, "Error creando pedido para usuario {UsuarioId}", request.UsuarioId);
-            return Result.Failure<PedidoDto, DomainError>(
-                PedidoError.ErrorAlCrear(ex.Message));
+            return PedidoError.ErrorAlCrear(ex.Message);
         }
     }
 }
@@ -367,7 +363,7 @@ public class CreatePedidoCommandHandler(
             _logger.LogError(ex, "Error creando pedido para usuario {UsuarioId}", 
                 request.UsuarioId);
             
-            return Result.Failure<Pedido, Error>(Errors.Pedidos.ErrorInesperado);
+            return Errors.Pedidos.ErrorInesperado;
         }
     }
 }
@@ -451,17 +447,15 @@ public class PedidoService
                 if (producto == null)
                 {
                     await transaction.RollbackAsync();
-                    return Result.Failure<Pedido, Error>(
-                        Errors.Productos.NoEncontrados);
+                    return Errors.Productos.NoEncontrados;
                 }
 
                 // Verificar stock
                 if (producto.Stock < item.Cantidad)
                 {
                     await transaction.RollbackAsync();
-                    return Result.Failure<Pedido, Error>(
-                        Errors.Pedidos.StockInsuficiente(
-                            producto.Nombre, producto.Stock, item.Cantidad));
+                    return Errors.Pedidos.StockInsuficiente(
+                        producto.Nombre, producto.Stock, item.Cantidad);
                 }
 
                 productos.Add(producto);
@@ -508,8 +502,7 @@ public class PedidoService
             if (databaseValues == null)
             {
                 _logger.LogWarning("El producto fue eliminado por otro proceso");
-                return Result.Failure<Pedido, Error>(
-                    Errors.Productos.NoEncontrados);
+                return Errors.Productos.NoEncontrados;
             }
 
             _logger.LogWarning(
@@ -517,14 +510,13 @@ public class PedidoService
                 "Valor actual en DB: {Stock}", 
                 databaseValues.GetValue<int>("Stock"));
 
-            return Result.Failure<Pedido, Error>(
-                Errors.Pedidos.ConflictoConcurrencia);
+            return Errors.Pedidos.ConflictoConcurrencia;
         }
         catch (Exception ex)
         {
             await transaction.RollbackAsync();
             _logger.LogError(ex, "Error creando pedido");
-            return Result.Failure<Pedido, Error>(Errors.Pedidos.ErrorInesperado);
+            return Errors.Pedidos.ErrorInesperado;
         }
     }
 }
@@ -641,7 +633,7 @@ for (var attempt = 1; attempt <= MaxRetries; attempt++)
     }
 }
 
-return Result.Failure<PedidoDto, DomainError>(PedidoError.ErrorProcesando());
+return PedidoError.ErrorProcesando();
 ```
 
 Tres intentos y backoff lineal acotados con `when` a fallos de serialización… pero sin dependencia de Polly. ¿Por qué no envolverlo?
@@ -720,8 +712,7 @@ public class PedidoService
             if (productos.Count != productoIds.Count)
             {
                 await transaction.RollbackAsync();
-                return Result.Failure<Pedido, Error>(
-                    Errors.Pedidos.ProductoNoEncontrado);
+                return Errors.Pedidos.ProductoNoEncontrado;
             }
 
             // Validar stock
@@ -731,9 +722,8 @@ public class PedidoService
                 if (producto.Stock < item.Cantidad)
                 {
                     await transaction.RollbackAsync();
-                    return Result.Failure<Pedido, Error>(
-                        Errors.Pedidos.StockInsuficiente(
-                            producto.Nombre, producto.Stock, item.Cantidad));
+                    return Errors.Pedidos.StockInsuficiente(
+                        producto.Nombre, producto.Stock, item.Cantidad);
                 }
             }
 
@@ -771,7 +761,7 @@ public class PedidoService
         {
             await transaction.RollbackAsync();
             _logger.LogError(ex, "Error creando pedido");
-            return Result.Failure<Pedido, Error>(Errors.Pedidos.ErrorInesperado);
+            return Errors.Pedidos.ErrorInesperado;
         }
     }
 }
@@ -860,7 +850,6 @@ flowchart TD
 
 ```csharp
 using MediatR;
-using CSharpFunctionalExtensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -891,8 +880,7 @@ public class CreatePedidoCommandHandler(
             if (productos.Count != request.Dto.Items.Count)
             {
                 await transaction.RollbackAsync(cancellationToken);
-                return Result.Failure<PedidoDto, DomainError>(
-                    PedidoError.ProductoNoEncontrado);
+                return PedidoError.ProductoNoEncontrado;
             }
 
             // Validar stock disponible (lectura rápida)
@@ -902,11 +890,10 @@ public class CreatePedidoCommandHandler(
                 if (producto.Stock < item.Cantidad)
                 {
                     await transaction.RollbackAsync(cancellationToken);
-                    return Result.Failure<PedidoDto, DomainError>(
-                        PedidoError.StockInsuficiente(
-                            producto.Nombre, 
-                            producto.Stock, 
-                            item.Cantidad));
+                    return PedidoError.StockInsuficiente(
+                        producto.Nombre, 
+                        producto.Stock, 
+                        item.Cantidad);
                 }
             }
 
@@ -923,11 +910,10 @@ public class CreatePedidoCommandHandler(
                 if (filasAfectadas == 0)
                 {
                     await transaction.RollbackAsync(cancellationToken);
-                    return Result.Failure<PedidoDto, DomainError>(
-                        PedidoError.StockInsuficiente(
-                            productos[item.ProductoId].Nombre,
-                            productos[item.ProductoId].Stock,
-                            item.Cantidad));
+                    return PedidoError.StockInsuficiente(
+                        productos[item.ProductoId].Nombre,
+                        productos[item.ProductoId].Stock,
+                        item.Cantidad);
                 }
             }
 
@@ -962,14 +948,13 @@ public class CreatePedidoCommandHandler(
                 "Pedido {PedidoId} creado para usuario {UsuarioId}, Total: {Total}",
                 pedido.Id, pedido.UsuarioId, pedido.Items.Sum(i => i.Subtotal));
 
-            return Result.Success<PedidoDto, DomainError>(pedidoDto);
+            return pedidoDto;
         }
         catch (Exception ex)
         {
             await transaction.RollbackAsync(cancellationToken);
             logger.LogError(ex, "Error creando pedido para usuario {UsuarioId}", request.UsuarioId);
-            return Result.Failure<PedidoDto, DomainError>(
-                PedidoError.ErrorAlCrear(ex.Message));
+            return PedidoError.ErrorAlCrear(ex.Message);
         }
     }
 }
@@ -989,7 +974,7 @@ public class CreatePedidoCommandHandler(
             if (productos.Count != request.Items.Count)
             {
                 await transaction.RollbackAsync();
-                return Result.Failure<Pedido, Error>(Errors.Pedidos.ProductoNoEncontrado);
+                return Errors.Pedidos.ProductoNoEncontrado;
             }
 
             // Validación de stock preliminar
@@ -999,9 +984,8 @@ public class CreatePedidoCommandHandler(
                 if (producto.Stock < item.Cantidad)
                 {
                     await transaction.RollbackAsync();
-                    return Result.Failure<Pedido, Error>(
-                        Errors.Pedidos.StockInsuficiente(
-                            producto.Nombre, producto.Stock, item.Cantidad));
+                    return Errors.Pedidos.StockInsuficiente(
+                        producto.Nombre, producto.Stock, item.Cantidad);
                 }
             }
 
@@ -1025,15 +1009,13 @@ public class CreatePedidoCommandHandler(
 
                     if (productoActual == null)
                     {
-                        return Result.Failure<Pedido, Error>(
-                            Errors.Productos.NoEncontrados);
+                        return Errors.Productos.NoEncontrados;
                     }
 
-                    return Result.Failure<Pedido, Error>(
-                        Errors.Pedidos.StockInsuficiente(
-                            productoActual.Nombre, 
-                            productoActual.Stock, 
-                            item.Cantidad));
+                    return Errors.Pedidos.StockInsuficiente(
+                        productoActual.Nombre, 
+                        productoActual.Stock, 
+                        item.Cantidad);
                 }
             }
 
@@ -1067,7 +1049,7 @@ public class CreatePedidoCommandHandler(
             await transaction.RollbackAsync();
             _logger.LogError(ex, "Error creando pedido para usuario {UsuarioId}", 
                 request.UsuarioId);
-            return Result.Failure<Pedido, Error>(Errors.Pedidos.ErrorInesperado);
+            return Errors.Pedidos.ErrorInesperado;
         }
     }
 
@@ -1228,7 +1210,6 @@ Con CQRS, el controlador ya no conoce el servicio directamente. Solo conoce `IMe
 ```csharp
 using Asp.Versioning;
 using MediatR;
-using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -1257,41 +1238,41 @@ public class PedidosController(IMediator mediator) : ControllerBase
         // Enviar al MediatR (el handler hace todo el trabajo)
         var result = await mediator.Send(new CreatePedidoCommand(userId, request));
 
-        return result.Match(
-            pedido => CreatedAtAction(
+        // Switch exhaustivo sobre el union type: brazo de valor primero
+        return result switch
+        {
+            PedidoDto pedido => CreatedAtAction(
                 actionName: nameof(GetMyPedidoById),
                 routeValues: new { id = pedido.Id },
                 value: pedido),
-            error =>
+            DomainError error => error.Code switch
             {
-                return error.Code switch
-                {
-                    "Pedidos.StockInsuficiente" or "Pedidos.ProductoNoEncontrado" 
-                        => BadRequest(new ProblemDetails
-                        {
-                            Title = "Error de validación",
-                            Detail = error.Message,
-                            Status = StatusCodes.Status400BadRequest,
-                            Extensions = { ["code"] = error.Code }
-                        }),
-                    "Pedidos.ConflictoConcurrencia"
-                        => Conflict(new ProblemDetails
-                        {
-                            Title = "Conflicto de recursos",
-                            Detail = error.Message,
-                            Status = StatusCodes.Status409Conflict,
-                            Extensions = { ["code"] = error.Code }
-                        }),
-                    _ => StatusCode(
-                        StatusCodes.Status500InternalServerError,
-                        new ProblemDetails
-                        {
-                            Title = "Error interno",
-                            Detail = "Ocurrió un error inesperado",
-                            Status = StatusCodes.Status500InternalServerError
-                        })
-                };
-            });
+                "Pedidos.StockInsuficiente" or "Pedidos.ProductoNoEncontrado" 
+                    => BadRequest(new ProblemDetails
+                    {
+                        Title = "Error de validación",
+                        Detail = error.Message,
+                        Status = StatusCodes.Status400BadRequest,
+                        Extensions = { ["code"] = error.Code }
+                    }),
+                "Pedidos.ConflictoConcurrencia"
+                    => Conflict(new ProblemDetails
+                    {
+                        Title = "Conflicto de recursos",
+                        Detail = error.Message,
+                        Status = StatusCodes.Status409Conflict,
+                        Extensions = { ["code"] = error.Code }
+                    }),
+                _ => StatusCode(
+                    StatusCodes.Status500InternalServerError,
+                    new ProblemDetails
+                    {
+                        Title = "Error interno",
+                        Detail = "Ocurrió un error inesperado",
+                        Status = StatusCodes.Status500InternalServerError
+                    })
+            }
+        };
     }
 
     [HttpGet("{id:long}")]
@@ -1344,9 +1325,11 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
     public async Task<IActionResult> GetAllPedidos()
     {
         var resultado = await mediator.Send(new GetAllPedidosListQuery());
-        return resultado.Match(
-            onSuccess: pedidos => Ok(pedidos),
-            onFailure: error => StatusCode(500, new { message = error.Message }));
+        return resultado switch
+        {
+            IEnumerable<PedidoDto> pedidos => Ok(pedidos),
+            DomainError error => StatusCode(500, new { message = error.Message })
+        };
     }
 
     /// <summary>Obtiene los pedidos del usuario actual (paginado).</summary>
@@ -1366,15 +1349,22 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
             return Unauthorized(new { message = "Usuario no autenticado correctamente" });
 
         var resultado = await mediator.Send(new GetMyPedidosPagedQuery(userId, page - 1, size));
-        return resultado.Match(
-            onSuccess: pedidos =>
-            {
-                var linkHeader = PaginationLinksHelper.CreateLinkHeader(pedidos, Request, sortBy, direction);
-                if (!string.IsNullOrEmpty(linkHeader)) 
-                    Response.Headers.Append("Link", linkHeader);
-                return Ok(pedidos);
-            },
-            onFailure: error => StatusCode(500, new { message = error.Message }));
+
+        // Primero descartamos el error...
+        if (resultado is DomainError error)
+            return StatusCode(500, new { message = error.Message });
+
+        // ...y después extraemos el valor (brazos del switch: valor y error)
+        var pedidos = resultado switch
+        {
+            PagedResult<PedidoDto> p => p,
+            DomainError e => throw new InvalidOperationException(e.Message)
+        };
+
+        var linkHeader = PaginationLinksHelper.CreateLinkHeader(pedidos, Request, sortBy, direction);
+        if (!string.IsNullOrEmpty(linkHeader)) 
+            Response.Headers.Append("Link", linkHeader);
+        return Ok(pedidos);
     }
 
     /// <summary>Crea un nuevo pedido para el usuario actual.</summary>
@@ -1392,21 +1382,17 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
 
         var resultado = await mediator.Send(new CreatePedidoCommand(userId, dto));
 
-        if (resultado.IsSuccess)
+        // Switch exhaustivo: brazo de valor primero y las 7 hojas de DomainError
+        // (agrupadas por código HTTP), sin rama `_`
+        return resultado switch
         {
-            var pedido = resultado.Value;
-            return CreatedAtAction(nameof(GetMyPedidoById), new { id = pedido.Id }, pedido);
-        }
-
-        var error = resultado.Error;
-        return error switch
-        {
-            NotFoundError => NotFound(new { message = error.Message }),
-            ValidationError ve => BadRequest(new { message = ve.Message, errors = ve.ValidationErrors }),
-            BusinessRuleError => BadRequest(new { message = error.Message }),
-            ForbiddenError => StatusCode(403, new { message = error.Message }),
-            ConflictError => Conflict(new { message = error.Message }),
-            _ => StatusCode(500, new { message = error.Message })
+            PedidoDto pedido => CreatedAtAction(nameof(GetMyPedidoById), new { id = pedido.Id }, pedido),
+            NotFoundError notFound => NotFound(new { message = notFound.Message }),
+            ValidationError validation => BadRequest(new { message = validation.Message, errors = validation.ValidationErrors }),
+            BusinessRuleError rule => BadRequest(new { message = rule.Message }),
+            ForbiddenError forbidden => StatusCode(403, new { message = forbidden.Message }),
+            ConflictError conflict => Conflict(new { message = conflict.Message }),
+            (UnauthorizedError or InternalError) other => StatusCode(500, new { message = other.Message })
         };
     }
 
@@ -1424,14 +1410,14 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
             return Unauthorized(new { message = "Usuario no autenticado correctamente" });
 
         var resultado = await mediator.Send(new GetMyPedidoByIdQuery(id, userId));
-        return resultado.Match(
-            onSuccess: pedido => Ok(pedido),
-            onFailure: error => error switch
-            {
-                NotFoundError => NotFound(new { message = error.Message }),
-                ForbiddenError => StatusCode(403, new { message = error.Message }),
-                _ => StatusCode(500, new { message = error.Message })
-            });
+        return resultado switch
+        {
+            PedidoDto pedido => Ok(pedido),
+            NotFoundError notFound => NotFound(new { message = notFound.Message }),
+            ForbiddenError forbidden => StatusCode(403, new { message = forbidden.Message }),
+            (ValidationError or BusinessRuleError or ConflictError or UnauthorizedError or InternalError) other
+                => StatusCode(500, new { message = other.Message })
+        };
     }
 
     /// <summary>Actualiza el estado de un pedido (solo administradores).</summary>
@@ -1443,15 +1429,14 @@ public class PedidosController(IMediator mediator, ILogger<PedidosController> lo
     public async Task<IActionResult> UpdatePedidoEstado(string id, [FromBody] UpdateEstadoDto dto)
     {
         var resultado = await mediator.Send(new UpdatePedidoEstadoCommand(id, dto.Estado));
-        return resultado.Match(
-            onSuccess: pedido => Ok(pedido),
-            onFailure: error => error switch
-            {
-                NotFoundError => NotFound(new { message = error.Message }),
-                ValidationError => BadRequest(new { message = error.Message }),
-                BusinessRuleError => BadRequest(new { message = error.Message }),
-                _ => StatusCode(500, new { message = error.Message })
-            });
+        return resultado switch
+        {
+            PedidoDto pedido => Ok(pedido),
+            NotFoundError notFound => NotFound(new { message = notFound.Message }),
+            (ValidationError or BusinessRuleError) invalid => BadRequest(new { message = invalid.Message }),
+            (ConflictError or ForbiddenError or UnauthorizedError or InternalError) other
+                => StatusCode(500, new { message = other.Message })
+        };
     }
 }
 ```
@@ -1643,7 +1628,7 @@ sequenceDiagram
         Notif->>Notif: SignalRHandler.Handle()
     end
     
-    Handler-->>Ctrl: Result.Success(pedidoDto)
+    Handler-->>Ctrl: pedidoDto (éxito)
     Ctrl-->>Client: 201 Created {pedidoDto}
     
     Note over Client: Emails y notificaciones llegan después
