@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentValidation;
 using FluentValidation.Results;
 using MediatR;
@@ -31,7 +31,7 @@ public class UpdateUserCommandHandler(
         UpdateUserCommand request, CancellationToken cancellationToken) {
         User? user = await repository.FindByIdAsync(request.Id);
         if (user is null or { IsDeleted: true }) {
-            return Result.Failure<UserDto, DomainError>(UsuarioError.NotFound(request.Id));
+            return UsuarioError.NotFound(request.Id);
         }
 
         ValidationResult validationResult = await validator.ValidateAsync(request.Dto, cancellationToken);
@@ -39,13 +39,13 @@ public class UpdateUserCommandHandler(
             var errors = validationResult.Errors
                 .GroupBy(e => e.PropertyName)
                 .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
-            return Result.Failure<UserDto, DomainError>(UsuarioError.ValidacionConCampos(errors));
+            return UsuarioError.ValidacionConCampos(errors);
         }
 
         if (!string.IsNullOrWhiteSpace(request.Dto.Email) && request.Dto.Email != user.Email) {
             User? existing = await repository.FindByEmailAsync(request.Dto.Email);
             if (existing is not null && existing.Id != request.Id) {
-                return Result.Failure<UserDto, DomainError>(UsuarioError.EmailExistente(request.Dto.Email));
+                return UsuarioError.EmailExistente(request.Dto.Email);
             }
 
             user.Email = request.Dto.Email;
@@ -61,6 +61,6 @@ public class UpdateUserCommandHandler(
         await cacheService.RemoveAsync($"usuarios:{request.Id}");
 
 
-        return Result.Success<UserDto, DomainError>(dto);
+        return dto;
     }
 }

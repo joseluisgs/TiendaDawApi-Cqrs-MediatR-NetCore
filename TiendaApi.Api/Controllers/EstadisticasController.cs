@@ -1,5 +1,5 @@
 using Asp.Versioning;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TiendaApi.Api.Dtos.Estadisticas;
@@ -42,10 +42,10 @@ public class EstadisticasController(
 
         Result<ResumenEstadisticasDto, DomainError> resultado = await service.ResumenAsync(desde, hasta);
 
-        return resultado.Match(
-            resumen => resumen,
-            error => error.ToHttpResult<ResumenEstadisticasDto>()
-        );
+        return resultado switch {
+            ResumenEstadisticasDto resumen => resumen,
+            DomainError error => error.ToHttpResult<ResumenEstadisticasDto>()
+        };
     }
 
     /// <summary>
@@ -67,10 +67,10 @@ public class EstadisticasController(
 
         Result<VentasSerieDto, DomainError> resultado = await service.VentasAsync(desde, hasta, agrupar);
 
-        return resultado.Match(
-            serie => serie,
-            error => error.ToHttpResult<VentasSerieDto>()
-        );
+        return resultado switch {
+            VentasSerieDto serie => serie,
+            DomainError error => error.ToHttpResult<VentasSerieDto>()
+        };
     }
 
     /// <summary>
@@ -96,10 +96,10 @@ public class EstadisticasController(
         Result<ProductosMasVendidosDto, DomainError> resultado =
             await service.ProductosMasVendidosAsync(desde, hasta, orden, top);
 
-        return resultado.Match(
-            ranking => ranking,
-            error => error.ToHttpResult<ProductosMasVendidosDto>()
-        );
+        return resultado switch {
+            ProductosMasVendidosDto ranking => ranking,
+            DomainError error => error.ToHttpResult<ProductosMasVendidosDto>()
+        };
     }
 
     /// <summary>
@@ -119,10 +119,10 @@ public class EstadisticasController(
 
         Result<CategoriasEstadisticasDto, DomainError> resultado = await service.CategoriasAsync(desde, hasta);
 
-        return resultado.Match(
-            desglose => desglose,
-            error => error.ToHttpResult<CategoriasEstadisticasDto>()
-        );
+        return resultado switch {
+            CategoriasEstadisticasDto desglose => desglose,
+            DomainError error => error.ToHttpResult<CategoriasEstadisticasDto>()
+        };
     }
 
     /// <summary>
@@ -142,10 +142,10 @@ public class EstadisticasController(
 
         Result<ProveedoresEstadisticasDto, DomainError> resultado = await service.ProveedoresAsync(desde, hasta);
 
-        return resultado.Match(
-            desglose => desglose,
-            error => error.ToHttpResult<ProveedoresEstadisticasDto>()
-        );
+        return resultado switch {
+            ProveedoresEstadisticasDto desglose => desglose,
+            DomainError error => error.ToHttpResult<ProveedoresEstadisticasDto>()
+        };
     }
 
     /// <summary>
@@ -165,10 +165,10 @@ public class EstadisticasController(
 
         Result<EstadosEstadisticasDto, DomainError> resultado = await service.EstadosAsync(desde, hasta);
 
-        return resultado.Match(
-            embudo => embudo,
-            error => error.ToHttpResult<EstadosEstadisticasDto>()
-        );
+        return resultado switch {
+            EstadosEstadisticasDto embudo => embudo,
+            DomainError error => error.ToHttpResult<EstadosEstadisticasDto>()
+        };
     }
 
     /// <summary>
@@ -188,10 +188,10 @@ public class EstadisticasController(
 
         Result<ClientesEstadisticasDto, DomainError> resultado = await service.ClientesAsync(desde, hasta, top);
 
-        return resultado.Match(
-            ranking => ranking,
-            error => error.ToHttpResult<ClientesEstadisticasDto>()
-        );
+        return resultado switch {
+            ClientesEstadisticasDto ranking => ranking,
+            DomainError error => error.ToHttpResult<ClientesEstadisticasDto>()
+        };
     }
 
     /// <summary>
@@ -209,10 +209,10 @@ public class EstadisticasController(
 
         Result<InventarioDto, DomainError> resultado = await service.InventarioAsync(stockMax);
 
-        return resultado.Match(
-            inventario => inventario,
-            error => error.ToHttpResult<InventarioDto>()
-        );
+        return resultado switch {
+            InventarioDto inventario => inventario,
+            DomainError error => error.ToHttpResult<InventarioDto>()
+        };
     }
 
     /// <summary>
@@ -235,9 +235,9 @@ public class EstadisticasController(
 
         Result<PreciosEstadisticasDto, DomainError> resultado = await service.PreciosAsync(productoId, desde, hasta);
 
-        return resultado.Match(
-            serie => serie,
-            error => error.ToHttpResult<PreciosEstadisticasDto>()
-        );
+        return resultado switch {
+            PreciosEstadisticasDto serie => serie,
+            DomainError error => error.ToHttpResult<PreciosEstadisticasDto>()
+        };
     }
 }

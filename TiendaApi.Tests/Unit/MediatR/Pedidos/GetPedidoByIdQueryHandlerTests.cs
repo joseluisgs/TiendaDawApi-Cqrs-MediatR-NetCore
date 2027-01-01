@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using MongoDB.Bson;
@@ -35,7 +35,7 @@ public class GetPedidoByIdQueryHandlerTests {
         Result<PedidoDto, DomainError> result =
             await handler.Handle(new GetPedidoByIdQuery("PED-2024-0001"), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
@@ -51,6 +51,6 @@ public class GetPedidoByIdQueryHandlerTests {
         Result<PedidoDto, DomainError> result =
             await handler.Handle(new GetPedidoByIdQuery("PED-9999-9999"), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
     }
 }

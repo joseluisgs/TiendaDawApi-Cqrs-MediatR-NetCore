@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
@@ -50,7 +50,7 @@ public class AuthControllerTests {
         var response =
             new AuthResponseDto("token", new UserDto(1, "nuevo", "nuevo@test.com", "", "USER", DateTime.UtcNow));
         _mediator.Setup(m => m.Send(It.IsAny<SignUpCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<AuthResponseDto, DomainError>(response));
+            .ReturnsAsync(response);
 
         ActionResult<AuthResponseDto> result = await _controller.SignUp(dto);
 
@@ -61,7 +61,7 @@ public class AuthControllerTests {
     public async Task SignIn_ConCredencialesInvalidas_RetornaUnauthorized() {
         var dto = new LoginDto { Username = "bad", Password = "bad" };
         _mediator.Setup(m => m.Send(It.IsAny<SignInCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<AuthResponseDto, DomainError>(UnauthorizedError.InvalidCredentials()));
+            .ReturnsAsync(UnauthorizedError.InvalidCredentials());
 
         ActionResult<AuthResponseDto> result = await _controller.SignIn(dto);
 
@@ -76,7 +76,7 @@ public class AuthControllerTests {
         var response = new AuthResponseDto("jwt-token",
             new UserDto(1, "user", "user@test.com", "", "USER", DateTime.UtcNow));
         _mediator.Setup(m => m.Send(It.IsAny<SignInCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<AuthResponseDto, DomainError>(response));
+            .ReturnsAsync(response);
 
         ActionResult<AuthResponseDto> result =
             await _controller.SignIn(new LoginDto { Username = "user", Password = "ok" });
@@ -88,7 +88,7 @@ public class AuthControllerTests {
     public async Task SignUp_ConErrorDeValidacion_RetornaBadRequest() {
         var dto = new RegisterDto { Username = "", Email = "", Password = "" };
         _mediator.Setup(m => m.Send(It.IsAny<SignUpCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<AuthResponseDto, DomainError>(ValidationError.Create("datos invalidos")));
+            .ReturnsAsync(ValidationError.Create("datos invalidos"));
 
         ActionResult<AuthResponseDto> result = await _controller.SignUp(dto);
 
@@ -157,7 +157,7 @@ public class AuthControllerTests {
         var respuesta = new AuthResponseDto("jwt-externo",
             new UserDto(9, "ext", "ext@test.com", "", "USER", DateTime.UtcNow));
         _authService.Setup(a => a.LoginExternalAsync(It.IsAny<ExternalLoginDto>()))
-            .ReturnsAsync(Result.Success<AuthResponseDto, DomainError>(respuesta));
+            .ReturnsAsync(respuesta);
 
         ActionResult<AuthResponseDto> result = await _controller.ExternalLoginCallback();
 

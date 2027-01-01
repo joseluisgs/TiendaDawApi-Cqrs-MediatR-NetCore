@@ -5,7 +5,7 @@
 @using ClientBlazor.Cliente.DTOs.GraphQL
 @using ClientBlazor.Cliente.Domain.Errors
 @using ClientBlazor.Cliente.State.Notifications
-@using CSharpFunctionalExtensions
+@using ClientBlazor.Cliente.Results
 @using System.Text.Json
 @using System.Reactive.Linq
 @using System.Collections.Generic
@@ -148,18 +148,21 @@
     /// <summary>Llama al servicio GraphQL para ejecutar la operación solicitada.</summary>
     private async Task ExecuteAsync()
     {
-        isExecuting = true; responseText = ""; StateHasChanged();
+        isExecuting = true; responseText = "";
         try {
             var result = (tipo == "query") ? await GraphQLService.ExecuteQueryAsync<object>(query) : await GraphQLService.ExecuteMutationAsync<object>(query);
-            if (result.IsSuccess) {
-                responseText = JsonSerializer.Serialize(result.Value, new JsonSerializerOptions { WriteIndented = true });
-                NotificationStore.Success("Operacion exitosa");
-            } else {
-                responseText = "ERROR: " + result.Error.Message;
-                NotificationStore.Error(result.Error.Message);
+            switch (result) {
+                case DomainError error:
+                    responseText = "ERROR: " + error.Message;
+                    NotificationStore.Error(error.Message);
+                    break;
+                case object valor:
+                    responseText = JsonSerializer.Serialize(valor, new JsonSerializerOptions { WriteIndented = true });
+                    NotificationStore.Success("Operacion exitosa");
+                    break;
             }
         } catch (Exception ex) { responseText = "ERROR: " + ex.Message; }
-        finally { isExecuting = false; StateHasChanged(); }
+        finally { isExecuting = false; }
     }
 
     /// <summary>Inicia una suscripción real mediante el observable del servicio.</summary>
@@ -170,7 +173,6 @@
         subscription?.Dispose();
         subscriptionRunning = true;
         subscriptionEvents = "[" + DateTime.Now.ToString("HH:mm:ss") + "] Conectado a GraphQL (" + subscriptionType + ")\n";
-        StateHasChanged();
         try {
             string q = "";
             if (subscriptionType == "OnProductoCreado") q = "subscription { onProductoCreado { productoId nombre } }";
@@ -196,6 +198,6 @@
     /// <summary>Detiene y libera la suscripción activa.</summary>
     private void StopSubscription() { subscription?.Dispose(); subscriptionRunning = false; }
     /// <summary>Limpia el log de eventos.</summary>
-    private void ClearSubscriptions() { subscriptionEvents = ""; StateHasChanged(); }
+    private void ClearSubscriptions() { subscriptionEvents = ""; }
     private void LoadSampleQuery() => GenerateQuery();
 }

@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Moq;
@@ -36,7 +36,7 @@ public class TiendaQueryTests {
         };
 
         _mediatorMock.Setup(m => m.Send(It.IsAny<GetAllProductosListQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<IReadOnlyList<ProductoDto>, DomainError>(productos));
+            .ReturnsAsync(productos);
 
         IReadOnlyList<ProductoDto> result = await _query.GetProductos(_mediatorMock.Object);
 
@@ -50,7 +50,7 @@ public class TiendaQueryTests {
             DateTime.UtcNow, DateTime.UtcNow);
 
         _mediatorMock.Setup(m => m.Send(It.IsAny<GetProductoByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<ProductoDto, DomainError>(producto));
+            .ReturnsAsync(producto);
 
         ProductoDto? result = await _query.GetProducto(1, _mediatorMock.Object);
 
@@ -61,7 +61,7 @@ public class TiendaQueryTests {
     [Test]
     public async Task GetProducto_WithInvalidId_ReturnsNull() {
         _mediatorMock.Setup(m => m.Send(It.IsAny<GetProductoByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<ProductoDto, DomainError>(new NotFoundError("No encontrado")));
+            .ReturnsAsync(new NotFoundError("No encontrado"));
 
         ProductoDto? result = await _query.GetProducto(999, _mediatorMock.Object);
 
@@ -84,7 +84,7 @@ public class TiendaQueryTests {
                     capturedFilter = query.Filter;
                 }
             })
-            .ReturnsAsync(Result.Success<PagedResult<ProductoDto>, DomainError>(pagedResult));
+            .ReturnsAsync(pagedResult);
 
         PagedResult<ProductoDto> result = await _query.GetProductosPaged(_mediatorMock.Object);
 
@@ -102,7 +102,7 @@ public class TiendaQueryTests {
         };
 
         _mediatorMock.Setup(m => m.Send(It.IsAny<GetAllCategoriasListQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<IReadOnlyList<CategoriaDto>, DomainError>(categorias));
+            .ReturnsAsync(categorias);
 
         IReadOnlyList<CategoriaDto> result = await _query.GetCategorias(_mediatorMock.Object);
 
@@ -115,7 +115,7 @@ public class TiendaQueryTests {
         var categoria = new CategoriaDto(1, "Test", "Desc", DateTime.UtcNow, DateTime.UtcNow);
 
         _mediatorMock.Setup(m => m.Send(It.IsAny<GetCategoriaByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<CategoriaDto, DomainError>(categoria));
+            .ReturnsAsync(categoria);
 
         CategoriaDto? result = await _query.GetCategoria(1, _mediatorMock.Object);
 
@@ -126,7 +126,7 @@ public class TiendaQueryTests {
     [Test]
     public async Task GetCategoria_WithInvalidId_ReturnsNull() {
         _mediatorMock.Setup(m => m.Send(It.IsAny<GetCategoriaByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<CategoriaDto, DomainError>(new NotFoundError("No encontrado")));
+            .ReturnsAsync(new NotFoundError("No encontrado"));
 
         CategoriaDto? result = await _query.GetCategoria(999, _mediatorMock.Object);
 
@@ -149,7 +149,7 @@ public class TiendaQueryTests {
                     capturedFilter = query.Filter;
                 }
             })
-            .ReturnsAsync(Result.Success<PagedResult<CategoriaDto>, DomainError>(pagedResult));
+            .ReturnsAsync(pagedResult);
 
         PagedResult<CategoriaDto> result = await _query.GetCategoriasPaged(_mediatorMock.Object);
 
@@ -178,7 +178,7 @@ public class TiendaQueryTests {
         // lista todos los pedidos.
         var pedidos = new List<PedidoDto> { UnPedidoDto(1), UnPedidoDto(2) };
         _mediatorMock.Setup(m => m.Send(It.IsAny<GetAllPedidosListQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<IEnumerable<PedidoDto>, DomainError>(pedidos));
+            .ReturnsAsync(pedidos);
 
         IReadOnlyList<PedidoDto> result = await _query.GetPedidos(_mediatorMock.Object);
 
@@ -193,7 +193,7 @@ public class TiendaQueryTests {
         // él y un usuario jamás ve pedidos ajenos por GraphQL.
         var pedidos = new List<PedidoDto> { UnPedidoDto(7) };
         _mediatorMock.Setup(m => m.Send(It.IsAny<GetMyPedidosQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<IEnumerable<PedidoDto>, DomainError>(pedidos));
+            .ReturnsAsync(pedidos);
 
         var user = new ClaimsPrincipal(new ClaimsIdentity(
             new[] { new Claim(ClaimTypes.NameIdentifier, "7") }, "test"));

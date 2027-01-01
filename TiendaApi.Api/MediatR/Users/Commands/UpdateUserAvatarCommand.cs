@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Dtos.Usuarios;
 using TiendaApi.Api.Errors;
@@ -29,7 +29,7 @@ public class UpdateUserAvatarCommandHandler(
         UpdateUserAvatarCommand request, CancellationToken cancellationToken) {
         User? user = await repository.FindByIdAsync(request.Id);
         if (user is null or { IsDeleted: true }) {
-            return Result.Failure<UserDto, DomainError>(UsuarioError.NotFound(request.Id));
+            return UsuarioError.NotFound(request.Id);
         }
 
         user.Avatar = string.IsNullOrWhiteSpace(request.AvatarUrl) ? User.AVATAR_DEFAULT : request.AvatarUrl;
@@ -39,6 +39,6 @@ public class UpdateUserAvatarCommandHandler(
         await cacheService.RemoveAsync($"usuarios:{request.Id}");
 
 
-        return Result.Success<UserDto, DomainError>(dto);
+        return dto;
     }
 }

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
@@ -88,11 +88,14 @@ public class AuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignUpAsync(registerDto);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Token.Should().Be("test-jwt-token");
-        result.Value.User.Username.Should().Be("newuser");
-        result.Value.User.Email.Should().Be("newuser@test.com");
-        result.Value.User.Role.Should().Be(UserRoles.USER);
+        var respuesta = result switch {
+            AuthResponseDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        respuesta.Token.Should().Be("test-jwt-token");
+        respuesta.User.Username.Should().Be("newuser");
+        respuesta.User.Email.Should().Be("newuser@test.com");
+        respuesta.User.Role.Should().Be(UserRoles.USER);
     }
 
     [Test]
@@ -111,9 +114,9 @@ public class AuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignUpAsync(registerDto);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<ValidationError>();
-        ((ValidationError)result.Error).ValidationErrors.Should().ContainKey("Username");
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<ValidationError>();
+        ((ValidationError)error).ValidationErrors.Should().ContainKey("Username");
     }
 
     [Test]
@@ -131,9 +134,9 @@ public class AuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignUpAsync(registerDto);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<ValidationError>();
-        ((ValidationError)result.Error).ValidationErrors.Should().ContainKey("Username");
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<ValidationError>();
+        ((ValidationError)error).ValidationErrors.Should().ContainKey("Username");
     }
 
     [Test]
@@ -151,9 +154,9 @@ public class AuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignUpAsync(registerDto);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<ValidationError>();
-        ((ValidationError)result.Error).ValidationErrors.Should().ContainKey("Email");
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<ValidationError>();
+        ((ValidationError)error).ValidationErrors.Should().ContainKey("Email");
     }
 
     [Test]
@@ -171,9 +174,9 @@ public class AuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignUpAsync(registerDto);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<ValidationError>();
-        ((ValidationError)result.Error).ValidationErrors.Should().ContainKey("Password");
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<ValidationError>();
+        ((ValidationError)error).ValidationErrors.Should().ContainKey("Password");
     }
 
     [Test]
@@ -195,9 +198,9 @@ public class AuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignUpAsync(registerDto);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<ConflictError>();
-        result.Error.Message.Should().Contain("Ya existe un nombre de usuario con el valor");
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<ConflictError>();
+        error.Message.Should().Contain("Ya existe un nombre de usuario con el valor");
     }
 
     [Test]
@@ -222,9 +225,9 @@ public class AuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignUpAsync(registerDto);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<ConflictError>();
-        result.Error.Message.Should().Contain("Ya existe un email con el valor");
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<ConflictError>();
+        error.Message.Should().Contain("Ya existe un email con el valor");
     }
 
     [Test]
@@ -250,9 +253,12 @@ public class AuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignInAsync(loginDto);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Token.Should().Be("test-jwt-token");
-        result.Value.User.Username.Should().Be("testuser");
+        var respuesta = result switch {
+            AuthResponseDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        respuesta.Token.Should().Be("test-jwt-token");
+        respuesta.User.Username.Should().Be("testuser");
     }
 
     [Test]
@@ -269,9 +275,9 @@ public class AuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignInAsync(loginDto);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<ValidationError>();
-        ((ValidationError)result.Error).ValidationErrors.Should().ContainKey("Username");
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<ValidationError>();
+        ((ValidationError)error).ValidationErrors.Should().ContainKey("Username");
     }
 
     [Test]
@@ -288,9 +294,9 @@ public class AuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignInAsync(loginDto);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<ValidationError>();
-        ((ValidationError)result.Error).ValidationErrors.Should().ContainKey("Password");
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<ValidationError>();
+        ((ValidationError)error).ValidationErrors.Should().ContainKey("Password");
     }
 
     [Test]
@@ -305,8 +311,8 @@ public class AuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignInAsync(loginDto);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<UnauthorizedError>();
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<UnauthorizedError>();
     }
 
     [Test]
@@ -331,7 +337,7 @@ public class AuthServiceTests {
 
         Result<AuthResponseDto, DomainError> result = await _authService.SignInAsync(loginDto);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<UnauthorizedError>();
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<UnauthorizedError>();
     }
 }

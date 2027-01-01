@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Dtos.Historial;
 using TiendaApi.Api.Errors;

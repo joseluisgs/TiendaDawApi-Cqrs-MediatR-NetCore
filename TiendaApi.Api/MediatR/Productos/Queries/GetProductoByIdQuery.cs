@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Dtos.Productos;
 using TiendaApi.Api.Errors;
@@ -25,9 +25,9 @@ public class GetProductoByIdQueryHandler(IProductoService service)
         GetProductoByIdQuery request, CancellationToken cancellationToken) {
         ProductoDto? dto = await service.GetByIdAsync(request.Id);
         if (dto is null) {
-            return Result.Failure<ProductoDto, DomainError>(ProductoError.NotFound(request.Id));
+            return ProductoError.NotFound(request.Id);
         }
 
-        return Result.Success<ProductoDto, DomainError>(dto);
+        return dto;
     }
 }

@@ -8,8 +8,8 @@ namespace TiendaApi.Api.Helpers.Pagination;
 /// </summary>
 /// <example>
 ///     var header = PaginationLinksHelper.CreateLinkHeader(resultado, Request, "nombre", "asc");
-///     // Resultado: &lt;http://api.com/productos?page=1&amp;size=10&gt;; rel="first", &lt;http://api.com/productos?page=2
-///     &amp;size=10&gt;; rel="next"
+///     // Resultado: http://api.com/productos?page=1&amp;size=10; rel="first",
+///     http://api.com/productos?page=2&amp;size=10; rel="next"
 /// </example>
 public static class PaginationLinksHelper {
     /// <summary>

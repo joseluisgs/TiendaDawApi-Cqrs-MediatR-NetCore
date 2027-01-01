@@ -24,7 +24,7 @@ public class Producto : ITimestamped {
     /// <summary>Precio unitario en EUR (decimal con hasta 2 decimales).</summary>
     public decimal Precio { get; set; }
 
-    /// <summary>Stock disponible (0 = sin stock, &gt;0 = disponible, &lt;0 = backorder).</summary>
+    /// <summary>Stock disponible (0 = sin stock, positivo = disponible, negativo = backorder).</summary>
     public int Stock { get; set; }
 
     /// <summary>URL o ruta de la imagen del producto (null = usa IMAGE_DEFAULT).</summary>
@@ -82,7 +82,7 @@ public class Producto : ITimestamped {
     /// <summary>
     ///     Obtiene la URL completa de la imagen normalizada para mostrar.
     /// </summary>
-    /// <returns>URL absoluta o relativa lista para usar en &lt;img src&gt;.</returns>
+    /// <returns>URL absoluta o relativa lista para usar en la etiqueta img.</returns>
     public string GetImagenUrl() {
         if (string.IsNullOrEmpty(Imagen)) {
             return IMAGE_DEFAULT;

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.OutputCaching;
 using TiendaApi.Api.Errors;
@@ -16,7 +16,7 @@ namespace TiendaApi.Api.MediatR.Productos.Commands;
 ///     Comando para eliminar un producto.
 /// </summary>
 public record DeleteProductoCommand(long Id)
-    : IRequest<UnitResult<DomainError>>;
+    : IRequest<Result<bool, DomainError>>;
 
 /// <summary>
 ///     Handler del comando DeleteProductoCommand.
@@ -27,13 +27,13 @@ public class DeleteProductoCommandHandler(
     IMediator mediator,
     ICacheService cacheService,
     IOutputCacheStore outputCacheStore)
-    : IRequestHandler<DeleteProductoCommand, UnitResult<DomainError>> {
+    : IRequestHandler<DeleteProductoCommand, Result<bool, DomainError>> {
     /// <inheritdoc />
-    public async Task<UnitResult<DomainError>> Handle(
+    public async Task<Result<bool, DomainError>> Handle(
         DeleteProductoCommand request, CancellationToken cancellationToken) {
         Producto? producto = await repository.FindByIdAsync(request.Id);
         if (producto is null) {
-            return UnitResult.Failure<DomainError>(ProductoError.NotFound(request.Id));
+            return ProductoError.NotFound(request.Id);
         }
 
         long categoriaId = producto.CategoriaId;
@@ -52,6 +52,6 @@ public class DeleteProductoCommandHandler(
         await outputCacheStore.EvictByTagAsync("productos", cancellationToken);
         ProductoService.InvalidatePagedCache();
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 }

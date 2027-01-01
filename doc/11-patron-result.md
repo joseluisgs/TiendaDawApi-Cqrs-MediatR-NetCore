@@ -1,4 +1,4 @@
-# 11. Patrón Result con CSharpFunctionalExtensions
+# 11. Patrón Result con ROP nativo (union types de C# 15)
 
 > **Este documento vive en el repo original.**
 >

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Http;
@@ -36,7 +36,7 @@ public class CategoriasControllerTests {
             PageSize = 10
         };
         _mediator.Setup(m => m.Send(It.IsAny<GetAllCategoriasQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<PagedResult<CategoriaDto>, DomainError>(response));
+            .ReturnsAsync(response);
 
         ActionResult<PagedResult<CategoriaDto>> result = await _controller.GetAll();
 
@@ -48,7 +48,7 @@ public class CategoriasControllerTests {
     [Test]
     public async Task Delete_ConCategoriaNoEncontrada_RetornaNotFound() {
         _mediator.Setup(m => m.Send(It.IsAny<DeleteCategoriaCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(UnitResult.Failure<DomainError>(new NotFoundError("no")));
+            .ReturnsAsync(new NotFoundError("no"));
 
         ActionResult result = await _controller.Delete(1);
 
@@ -61,7 +61,7 @@ public class CategoriasControllerTests {
     public async Task GetById_Exitoso_RetornaOkConLaCategoria() {
         var categoria = new CategoriaDto(1, "Electrónica", null, DateTime.UtcNow, DateTime.UtcNow);
         _mediator.Setup(m => m.Send(It.IsAny<GetCategoriaByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<CategoriaDto, DomainError>(categoria));
+            .ReturnsAsync(categoria);
 
         ActionResult<CategoriaDto> result = await _controller.GetById(1);
 
@@ -71,7 +71,7 @@ public class CategoriasControllerTests {
     [Test]
     public async Task GetById_NoExiste_RetornaNotFound() {
         _mediator.Setup(m => m.Send(It.IsAny<GetCategoriaByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<CategoriaDto, DomainError>(new NotFoundError("no existe")));
+            .ReturnsAsync(new NotFoundError("no existe"));
 
         ActionResult<CategoriaDto> result = await _controller.GetById(99);
 
@@ -82,7 +82,7 @@ public class CategoriasControllerTests {
     public async Task Create_Exitoso_Retorna201ConLocation() {
         var categoria = new CategoriaDto(1, "Nueva", null, DateTime.UtcNow, DateTime.UtcNow);
         _mediator.Setup(m => m.Send(It.IsAny<CreateCategoriaCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<CategoriaDto, DomainError>(categoria));
+            .ReturnsAsync(categoria);
 
         ActionResult<CategoriaDto> result = await _controller.Create(new CategoriaRequestDto { Nombre = "Nueva" });
 
@@ -94,7 +94,7 @@ public class CategoriasControllerTests {
     public async Task Create_ConErrorDeValidacion_RetornaBadRequest() {
         // Un nombre duplicado llega del handler como ValidationError -> 400
         _mediator.Setup(m => m.Send(It.IsAny<CreateCategoriaCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<CategoriaDto, DomainError>(ValidationError.Create("nombre duplicado")));
+            .ReturnsAsync(ValidationError.Create("nombre duplicado"));
 
         ActionResult<CategoriaDto> result = await _controller.Create(new CategoriaRequestDto { Nombre = "Repetida" });
 
@@ -104,7 +104,7 @@ public class CategoriasControllerTests {
     [Test]
     public async Task Delete_Exitoso_Retorna204() {
         _mediator.Setup(m => m.Send(It.IsAny<DeleteCategoriaCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<DomainError>());
+            .ReturnsAsync(true);
 
         ActionResult result = await _controller.Delete(1);
 

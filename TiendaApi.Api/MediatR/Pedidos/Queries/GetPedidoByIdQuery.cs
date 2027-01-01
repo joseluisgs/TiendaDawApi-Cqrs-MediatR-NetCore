@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Serilog;
 using TiendaApi.Api.Dtos.Pedidos;
@@ -34,12 +34,12 @@ public class GetPedidoByIdQueryHandler(
         string cacheKey = $"pedidos:{request.Id}";
         PedidoDto? cached = await cacheService.GetAsync<PedidoDto>(cacheKey);
         if (cached is not null) {
-            return Result.Success<PedidoDto, DomainError>(cached);
+            return cached;
         }
 
         Pedido? pedido = await repository.FindByIdAsync(request.Id);
         if (pedido is null) {
-            return Result.Failure<PedidoDto, DomainError>(PedidoError.NotFound(request.Id));
+            return PedidoError.NotFound(request.Id);
         }
 
         PedidoDto dto = pedido.ToDto();
@@ -49,6 +49,6 @@ public class GetPedidoByIdQueryHandler(
             }
         });
 
-        return Result.Success<PedidoDto, DomainError>(dto);
+        return dto;
     }
 }

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using TiendaApi.Api.Dtos.Historial;
 using TiendaApi.Api.Errors;
 
@@ -32,7 +32,7 @@ public interface IHistorialService {
     /// <param name="usuarioId">Usuario autenticado (partition key del feed).</param>
     /// <param name="productoId">Producto visto.</param>
     /// <returns>204 siempre que el producto exista; 404 si no existe.</returns>
-    Task<UnitResult<DomainError>> RegistrarVistaAsync(long usuarioId, long productoId);
+    Task<Result<bool, DomainError>> RegistrarVistaAsync(long usuarioId, long productoId);
 
     /// <summary>
     ///     Feed de actividad: últimos productos vistos por un usuario (consulta Q-B).

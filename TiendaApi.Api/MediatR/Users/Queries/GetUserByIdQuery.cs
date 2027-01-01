@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Serilog;
 using TiendaApi.Api.Dtos.Usuarios;
@@ -34,12 +34,12 @@ public class GetUserByIdQueryHandler(
         string cacheKey = $"usuarios:{request.Id}";
         UserDto? cached = await cacheService.GetAsync<UserDto>(cacheKey);
         if (cached is not null) {
-            return Result.Success<UserDto, DomainError>(cached);
+            return cached;
         }
 
         User? user = await repository.FindByIdAsync(request.Id);
         if (user is null or { IsDeleted: true }) {
-            return Result.Failure<UserDto, DomainError>(UsuarioError.NotFound(request.Id));
+            return UsuarioError.NotFound(request.Id);
         }
 
         UserDto dto = user.ToDto();
@@ -49,6 +49,6 @@ public class GetUserByIdQueryHandler(
             }
         });
 
-        return Result.Success<UserDto, DomainError>(dto);
+        return dto;
     }
 }

@@ -46,8 +46,8 @@ public class AuthServiceTests {
         var result = await _authService.LoginAsync("", "password");
 
         // Assert
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be(ValidationErrors.EmptyField("email").Code);
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Code.Should().Be(ValidationErrors.EmptyField("email").Code);
         _clientMock.Verify(c => c.LoginAsync(It.IsAny<LoginDto>()), Times.Never);
     }
 
@@ -66,8 +66,11 @@ public class AuthServiceTests {
         var result = await _authService.LoginAsync("test@test.com", "password123");
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Token.Should().Be("token123");
+        var respuesta = result switch {
+            AuthResponseDto valor => valor,
+            DomainError error => throw new InvalidOperationException($"Se esperaba éxito, llegó: {error.Message}")
+        };
+        respuesta.Token.Should().Be("token123");
 
         _authStoreMock.Verify(s => s.SetAuth("token123", "test@test.com", "testuser", "USER"), Times.Once);
         _storageMock.Verify(s => s.SetItemAsync(It.IsAny<string>(), It.IsAny<AuthStore.AuthState>()), Times.Once);
@@ -93,8 +96,8 @@ public class AuthServiceTests {
         var result = await _authService.LoginAsync("test@test.com", "wrong");
 
         // Assert
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be(AuthErrors.InvalidCredentials.Code);
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Code.Should().Be(AuthErrors.InvalidCredentials.Code);
         _notificationStoreMock.Verify(n => n.Error(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()), Times.Once);
     }
 }

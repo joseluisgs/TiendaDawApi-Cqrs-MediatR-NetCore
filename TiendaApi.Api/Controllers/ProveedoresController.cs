@@ -1,5 +1,5 @@
 using Asp.Versioning;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TiendaApi.Api.Dtos.Common;
@@ -62,17 +62,19 @@ public class ProveedoresController(
 
         Result<PagedResult<ProveedorDto>, DomainError> resultado = await service.FindAllPagedAsync(filter);
 
-        return resultado.Match(
-            proveedores => {
-                string linkHeader = PaginationLinksHelper.CreateLinkHeader(proveedores, Request, sortBy, direction);
-                if (!string.IsNullOrEmpty(linkHeader)) {
-                    Response.Headers.Append("Link", linkHeader);
-                }
+        if (resultado is not PagedResult<ProveedorDto> proveedores) {
+            return resultado is DomainError error
+                ? error.ToHttpResult<PagedResult<ProveedorDto>>()
+                : new ObjectResult(new { message = "Error interno" })
+                    { StatusCode = StatusCodes.Status500InternalServerError };
+        }
 
-                return proveedores;
-            },
-            error => error.ToHttpResult<PagedResult<ProveedorDto>>()
-        );
+        string linkHeader = PaginationLinksHelper.CreateLinkHeader(proveedores, Request, sortBy, direction);
+        if (!string.IsNullOrEmpty(linkHeader)) {
+            Response.Headers.Append("Link", linkHeader);
+        }
+
+        return proveedores;
     }
 
     /// <summary>
@@ -90,10 +92,10 @@ public class ProveedoresController(
 
         Result<ProveedorDto, DomainError> resultado = await service.FindByIdAsync(codigo);
 
-        return resultado.Match(
-            proveedor => proveedor,
-            error => error.ToHttpResult<ProveedorDto>()
-        );
+        return resultado switch {
+            ProveedorDto proveedor => proveedor,
+            DomainError error => error.ToHttpResult<ProveedorDto>()
+        };
     }
 
     /// <summary>
@@ -113,10 +115,10 @@ public class ProveedoresController(
 
         Result<ProveedorDto, DomainError> resultado = await service.CreateAsync(dto);
 
-        return resultado.Match(
-            proveedor => CreatedAtAction(nameof(GetById), new { codigo = proveedor.Codigo }, proveedor),
-            error => error.ToHttpResult<ProveedorDto>()
-        );
+        return resultado switch {
+            ProveedorDto proveedor => CreatedAtAction(nameof(GetById), new { codigo = proveedor.Codigo }, proveedor),
+            DomainError error => error.ToHttpResult<ProveedorDto>()
+        };
     }
 
     /// <summary>
@@ -138,10 +140,10 @@ public class ProveedoresController(
 
         Result<ProveedorDto, DomainError> resultado = await service.UpdateAsync(codigo, dto);
 
-        return resultado.Match(
-            proveedor => proveedor,
-            error => error.ToHttpResult<ProveedorDto>()
-        );
+        return resultado switch {
+            ProveedorDto proveedor => proveedor,
+            DomainError error => error.ToHttpResult<ProveedorDto>()
+        };
     }
 
     /// <summary>
@@ -159,19 +161,18 @@ public class ProveedoresController(
     public async Task<ActionResult> Delete(string codigo) {
         logger.LogInformation("Eliminando proveedor con código: {Codigo}", codigo);
 
-        UnitResult<DomainError> resultado = await service.DeleteAsync(codigo);
+        Result<bool, DomainError> resultado = await service.DeleteAsync(codigo);
 
-        if (resultado.IsSuccess) {
-            return NoContent();
-        }
-
-        DomainError error = resultado.Error;
-        return error switch {
-            NotFoundError => NotFound(new { message = error.Message }),
-            ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
-            BusinessRuleError => StatusCode(StatusCodes.Status422UnprocessableEntity, new { message = error.Message }),
-            ValidationError => StatusCode(StatusCodes.Status400BadRequest, new { message = error.Message }),
-            _ => StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+        return resultado switch {
+            bool => NoContent(),
+            DomainError error => error switch {
+                NotFoundError => NotFound(new { message = error.Message }),
+                ForbiddenError => StatusCode(StatusCodes.Status403Forbidden, new { message = error.Message }),
+                BusinessRuleError => StatusCode(StatusCodes.Status422UnprocessableEntity, new { message = error.Message }),
+                ValidationError => StatusCode(StatusCodes.Status400BadRequest, new { message = error.Message }),
+                ConflictError or UnauthorizedError or InternalError =>
+                    StatusCode(StatusCodes.Status500InternalServerError, new { message = error.Message })
+            }
         };
     }
 }

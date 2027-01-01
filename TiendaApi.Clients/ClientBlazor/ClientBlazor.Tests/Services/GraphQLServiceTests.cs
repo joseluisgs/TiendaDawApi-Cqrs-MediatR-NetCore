@@ -56,7 +56,7 @@ public class GraphQLServiceTests {
         var result = await _service.ExecuteQueryAsync<dynamic>("query { productos { id } }");
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
         _notificationStoreMock.Verify(n => n.Error(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()), Times.Never);
     }
 
@@ -76,7 +76,7 @@ public class GraphQLServiceTests {
         var result = await _service.ExecuteQueryAsync<dynamic>("query { error }");
 
         // Assert
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
         _notificationStoreMock.Verify(n => n.Error("Campo no existe", It.IsAny<string>(), It.IsAny<int>()), Times.Once);
     }
 
@@ -92,8 +92,8 @@ public class GraphQLServiceTests {
         var result = await _service.ExecuteMutationAsync<dynamic>("mutation { test }");
 
         // Assert
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be(AuthErrors.LoginRequired.Code);
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Code.Should().Be(AuthErrors.LoginRequired.Code);
     }
 
     /// <summary>
@@ -108,8 +108,8 @@ public class GraphQLServiceTests {
         var result = await _service.ExecuteQueryAsync<dynamic>("query { test }");
 
         // Assert
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be(NetworkErrors.ConnectionFailed.Code);
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Code.Should().Be(NetworkErrors.ConnectionFailed.Code);
         _notificationStoreMock.Verify(n => n.Error(It.IsAny<string>(), "Error de Red", It.IsAny<int>()), Times.Once);
     }
 

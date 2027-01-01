@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentValidation;
 using FluentValidation.Results;
 using MediatR;
@@ -34,11 +34,11 @@ public class CreateCategoriaCommandHandler(
             var errors = validationResult.Errors
                 .GroupBy(e => e.PropertyName)
                 .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
-            return Result.Failure<CategoriaDto, DomainError>(CategoriaError.ValidacionConCampos(errors));
+            return CategoriaError.ValidacionConCampos(errors);
         }
 
         if (await repository.ExistsByNombreAsync(request.Dto.Nombre)) {
-            return Result.Failure<CategoriaDto, DomainError>(CategoriaError.NombreDuplicado(request.Dto.Nombre));
+            return CategoriaError.NombreDuplicado(request.Dto.Nombre);
         }
 
         Categoria saved = await repository.SaveAsync(request.Dto.ToEntity());
@@ -47,6 +47,6 @@ public class CreateCategoriaCommandHandler(
         await outputCacheStore.EvictByTagAsync("categorias", cancellationToken);
 
 
-        return Result.Success<CategoriaDto, DomainError>(dto);
+        return dto;
     }
 }

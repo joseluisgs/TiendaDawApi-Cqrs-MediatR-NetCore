@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Http;
@@ -37,7 +37,7 @@ public class ProductosControllerTests {
         var producto = new ProductoDto(1, "Laptop", "", 10m, 5, "", new CategoriaResumenDto(1, "Cat"), null,
             DateTime.UtcNow, DateTime.UtcNow);
         _mediator.Setup(m => m.Send(It.IsAny<GetProductoByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<ProductoDto, DomainError>(producto));
+            .ReturnsAsync(producto);
 
         ActionResult<ProductoDto> result = await _controller.GetById(1);
 
@@ -49,7 +49,7 @@ public class ProductosControllerTests {
     public async Task Create_ConValidacionFallida_RetornaBadRequest() {
         var dto = new ProductoRequestDto { Nombre = "", Precio = 10m, Stock = 1, CategoriaId = 1 };
         _mediator.Setup(m => m.Send(It.IsAny<CreateProductoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<ProductoDto, DomainError>(ValidationError.Create("error")));
+            .ReturnsAsync(ValidationError.Create("error"));
 
         ActionResult<ProductoDto> result = await _controller.Create(dto);
 
@@ -72,7 +72,7 @@ public class ProductosControllerTests {
             PageSize = 10
         };
         _mediator.Setup(m => m.Send(It.IsAny<GetAllProductosQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<PagedResult<ProductoDto>, DomainError>(pagina));
+            .ReturnsAsync(pagina);
 
         // Act
         ActionResult<PagedResult<ProductoDto>> result = await _controller.GetAll();
@@ -88,7 +88,7 @@ public class ProductosControllerTests {
         // handler se traduce en 500 con el mensaje (sin filtrar detalles)
         _mediator.Setup(m => m.Send(It.IsAny<GetAllProductosQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(
-                Result.Failure<PagedResult<ProductoDto>, DomainError>(ValidationError.Create("fallo interno")));
+                ValidationError.Create("fallo interno"));
 
         ActionResult<PagedResult<ProductoDto>> result = await _controller.GetAll();
 
@@ -99,7 +99,7 @@ public class ProductosControllerTests {
     [Test]
     public async Task GetById_NoExiste_RetornaNotFound() {
         _mediator.Setup(m => m.Send(It.IsAny<GetProductoByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<ProductoDto, DomainError>(ProductoError.NotFound(99)));
+            .ReturnsAsync(ProductoError.NotFound(99));
 
         ActionResult<ProductoDto> result = await _controller.GetById(99);
 
@@ -112,7 +112,7 @@ public class ProductosControllerTests {
             new(1, "Laptop", "", 10m, 5, "", new CategoriaResumenDto(1, "Cat"), null, DateTime.UtcNow, DateTime.UtcNow)
         };
         _mediator.Setup(m => m.Send(It.IsAny<GetProductosByCategoriaQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<IEnumerable<ProductoDto>, DomainError>(productos));
+            .ReturnsAsync(productos);
 
         ActionResult<IEnumerable<ProductoDto>> result = await _controller.GetByCategoria(1);
 
@@ -126,7 +126,7 @@ public class ProductosControllerTests {
             DateTime.UtcNow, DateTime.UtcNow);
         var dto = new ProductoRequestDto { Nombre = "Laptop", Precio = 10m, Stock = 5, CategoriaId = 1 };
         _mediator.Setup(m => m.Send(It.IsAny<CreateProductoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<ProductoDto, DomainError>(producto));
+            .ReturnsAsync(producto);
 
         ActionResult<ProductoDto> result = await _controller.Create(dto);
 
@@ -140,7 +140,7 @@ public class ProductosControllerTests {
     public async Task Update_NoExiste_RetornaNotFound() {
         var dto = new ProductoRequestDto { Nombre = "X", Precio = 1m, Stock = 1, CategoriaId = 1 };
         _mediator.Setup(m => m.Send(It.IsAny<UpdateProductoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<ProductoDto, DomainError>(ProductoError.NotFound(7)));
+            .ReturnsAsync(ProductoError.NotFound(7));
 
         ActionResult<ProductoDto> result = await _controller.Update(7, dto);
 
@@ -153,7 +153,7 @@ public class ProductosControllerTests {
             DateTime.UtcNow, DateTime.UtcNow);
         var dto = new ProductoRequestDto { Nombre = "Laptop v2", Precio = 10m, Stock = 5, CategoriaId = 1 };
         _mediator.Setup(m => m.Send(It.IsAny<UpdateProductoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<ProductoDto, DomainError>(producto));
+            .ReturnsAsync(producto);
 
         ActionResult<ProductoDto> result = await _controller.Update(1, dto);
 
@@ -163,7 +163,7 @@ public class ProductosControllerTests {
     [Test]
     public async Task Delete_Exitoso_Retorna204() {
         _mediator.Setup(m => m.Send(It.IsAny<DeleteProductoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<DomainError>());
+            .ReturnsAsync(true);
 
         ActionResult result = await _controller.Delete(1);
 
@@ -173,7 +173,7 @@ public class ProductosControllerTests {
     [Test]
     public async Task Delete_NoExiste_RetornaNotFound() {
         _mediator.Setup(m => m.Send(It.IsAny<DeleteProductoCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(UnitResult.Failure<DomainError>(ProductoError.NotFound(99)));
+            .ReturnsAsync(ProductoError.NotFound(99));
 
         ActionResult result = await _controller.Delete(99);
 
@@ -212,7 +212,7 @@ public class ProductosControllerTests {
         file.Setup(f => f.ContentType).Returns("image/png");
         file.Setup(f => f.Length).Returns(100);
         _mediator.Setup(m => m.Send(It.IsAny<UpdateProductoImageCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<ProductoDto, DomainError>(producto));
+            .ReturnsAsync(producto);
 
         ActionResult<ProductoDto> result = await _controller.UpdateImage(1, file.Object);
 
@@ -225,7 +225,7 @@ public class ProductosControllerTests {
             DateTime.UtcNow, DateTime.UtcNow);
         var dto = new ProductoPatchDto { Precio = 79.99m };
         _mediator.Setup(m => m.Send(It.IsAny<UpdateProductoPartialCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<ProductoDto, DomainError>(producto));
+            .ReturnsAsync(producto);
 
         ActionResult<ProductoDto> result = await _controller.UpdatePartial(1, dto);
 
@@ -239,7 +239,7 @@ public class ProductosControllerTests {
             new(DateTime.UtcNow, 79.99m)
         };
         _mediator.Setup(m => m.Send(It.IsAny<GetHistorialPreciosQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<IReadOnlyList<HistorialPrecioDto>, DomainError>(serie));
+            .ReturnsAsync(serie);
 
         ActionResult<IReadOnlyList<HistorialPrecioDto>> result = await _controller.GetHistorialPrecios(1);
 
@@ -250,7 +250,7 @@ public class ProductosControllerTests {
     public async Task GetHistorialPrecios_ProductoNoExiste_RetornaNotFound() {
         // El 404 lo decide PostgreSQL (fuente de verdad), no la serie
         _mediator.Setup(m => m.Send(It.IsAny<GetHistorialPreciosQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<IReadOnlyList<HistorialPrecioDto>, DomainError>(ProductoError.NotFound(99)));
+            .ReturnsAsync(ProductoError.NotFound(99));
 
         ActionResult<IReadOnlyList<HistorialPrecioDto>> result = await _controller.GetHistorialPrecios(99);
 
@@ -272,7 +272,7 @@ public class ProductosControllerTests {
         var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, "42") });
         _controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(identity);
         _mediator.Setup(m => m.Send(It.IsAny<RegistrarVistaCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success<DomainError>());
+            .ReturnsAsync(true);
 
         ActionResult<object> result = await _controller.RegistrarVista(1);
 
@@ -288,7 +288,7 @@ public class ProductosControllerTests {
         var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, "42") });
         _controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(identity);
         _mediator.Setup(m => m.Send(It.IsAny<RegistrarVistaCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(UnitResult.Failure<DomainError>(ProductoError.NotFound(99)));
+            .ReturnsAsync(ProductoError.NotFound(99));
 
         ActionResult<object> result = await _controller.RegistrarVista(99);
 

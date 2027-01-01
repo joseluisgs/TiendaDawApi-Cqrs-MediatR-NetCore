@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using TiendaApi.Api.Dtos.Estadisticas;
 using TiendaApi.Api.Dtos.Historial;
 using TiendaApi.Api.Dtos.Productos;
@@ -80,23 +80,23 @@ public class EstadisticasService(
             "Estadísticas de resumen: {Pedidos} pedidos y {Recaudacion} de recaudación en {Dias} días",
             resumen.Ventas.Pedidos, resumen.Ventas.Recaudacion, periodo.Dias);
 
-        return Result.Success<ResumenEstadisticasDto, DomainError>(resumen);
+        return resumen;
     }
 
     /// <inheritdoc />
     public async Task<Result<VentasSerieDto, DomainError>> VentasAsync(
         DateTime? desde, DateTime? hasta, string agrupar) {
         if (!EstadisticasCalculator.Agrupaciones.Contains(agruparCorrecto(agrupar))) {
-            return Result.Failure<VentasSerieDto, DomainError>(
-                ErrorEstadisticas.AgrupacionInvalida(agrupar));
+            return 
+                ErrorEstadisticas.AgrupacionInvalida(agrupar);
         }
 
         (IEnumerable<Pedido> pedidos, PeriodoDto periodo) = await CargarAsync(desde, hasta);
         IReadOnlyList<PuntoSerieDto> serie =
             EstadisticasCalculator.Serie(pedidos, agrupar, periodo.Desde!.Value, periodo.Hasta!.Value);
 
-        return Result.Success<VentasSerieDto, DomainError>(
-            new VentasSerieDto(periodo, agrupar, serie, EstadisticasCalculator.CalcularTotales(pedidos)));
+        return 
+            new VentasSerieDto(periodo, agrupar, serie, EstadisticasCalculator.CalcularTotales(pedidos));
     }
 
     /// <inheritdoc />
@@ -110,8 +110,8 @@ public class EstadisticasService(
         IReadOnlyList<FilaProductoVendidoDto> filas = EstadisticasCalculator.RankingProductos(
             pedidos, productos, categorias, ordenLimpio, top);
 
-        return Result.Success<ProductosMasVendidosDto, DomainError>(
-            new ProductosMasVendidosDto(periodo, ordenLimpio, filas, EstadisticasCalculator.CalcularTotales(pedidos)));
+        return 
+            new ProductosMasVendidosDto(periodo, ordenLimpio, filas, EstadisticasCalculator.CalcularTotales(pedidos));
     }
 
     /// <inheritdoc />
@@ -124,8 +124,8 @@ public class EstadisticasService(
         IReadOnlyList<FilaCategoriaDto> filas =
             EstadisticasCalculator.DesgloseCategorias(pedidos, categorias, productos);
 
-        return Result.Success<CategoriasEstadisticasDto, DomainError>(
-            new CategoriasEstadisticasDto(periodo, filas, EstadisticasCalculator.CalcularTotales(pedidos)));
+        return 
+            new CategoriasEstadisticasDto(periodo, filas, EstadisticasCalculator.CalcularTotales(pedidos));
     }
 
     /// <inheritdoc />
@@ -138,16 +138,16 @@ public class EstadisticasService(
         IReadOnlyList<FilaProveedorDto> filas =
             EstadisticasCalculator.DesgloseProveedores(pedidos, proveedores, productos);
 
-        return Result.Success<ProveedoresEstadisticasDto, DomainError>(
-            new ProveedoresEstadisticasDto(periodo, filas, EstadisticasCalculator.CalcularTotales(pedidos)));
+        return 
+            new ProveedoresEstadisticasDto(periodo, filas, EstadisticasCalculator.CalcularTotales(pedidos));
     }
 
     /// <inheritdoc />
     public async Task<Result<EstadosEstadisticasDto, DomainError>> EstadosAsync(
         DateTime? desde, DateTime? hasta) {
         (IEnumerable<Pedido> pedidos, PeriodoDto periodo) = await CargarAsync(desde, hasta);
-        return Result.Success<EstadosEstadisticasDto, DomainError>(
-            EstadisticasCalculator.EmbudoEstados(pedidos, periodo));
+        return 
+            EstadisticasCalculator.EmbudoEstados(pedidos, periodo);
     }
 
     /// <inheritdoc />
@@ -158,8 +158,8 @@ public class EstadisticasService(
 
         IReadOnlyList<FilaClienteDto> filas = EstadisticasCalculator.RankingClientes(pedidos, usuarios, top);
 
-        return Result.Success<ClientesEstadisticasDto, DomainError>(
-            new ClientesEstadisticasDto(periodo, filas));
+        return 
+            new ClientesEstadisticasDto(periodo, filas);
     }
 
     /// <inheritdoc />
@@ -167,8 +167,8 @@ public class EstadisticasService(
         (IReadOnlyDictionary<long, Producto> productos, IReadOnlyDictionary<long, Categoria> categorias, _, _) =
             await CargarCatalogosAsync();
 
-        return Result.Success<InventarioDto, DomainError>(
-            EstadisticasCalculator.Inventario(productos, categorias, stockMax));
+        return 
+            EstadisticasCalculator.Inventario(productos, categorias, stockMax);
     }
 
     /// <inheritdoc />
@@ -178,18 +178,20 @@ public class EstadisticasService(
             await historialService.GetHistorialPreciosAsync(
                 productoId, desde, hasta, LimiteHistorialPrecios);
 
-        if (historial.IsFailure) {
-            return Result.Failure<PreciosEstadisticasDto, DomainError>(historial.Error);
+        if (historial is DomainError error) {
+            return error;
         }
 
         // El repositorio devuelve la serie de más reciente a más antigua; la
         // calculadora la ordena ascendente para calcular la variación.
-        var puntos = historial.Value
+        IReadOnlyList<HistorialPrecioDto> serie =
+            historial is IReadOnlyList<HistorialPrecioDto> lista ? lista : [];
+        var puntos = serie
             .Select(h => new PuntoPrecioDto(h.Fecha, (decimal)Math.Round(h.Precio, 2)))
             .ToList();
 
-        return Result.Success<PreciosEstadisticasDto, DomainError>(
-            EstadisticasCalculator.Precios(productoId, puntos, desde, hasta));
+        return 
+            EstadisticasCalculator.Precios(productoId, puntos, desde, hasta);
     }
 
     // ────────────────────────────────────────────────────────────

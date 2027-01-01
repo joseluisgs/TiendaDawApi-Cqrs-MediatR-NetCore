@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Asp.Versioning;
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
@@ -40,10 +40,10 @@ public class AuthController(
 
         Result<AuthResponseDto, DomainError> resultado = await mediator.Send(new SignUpCommand(dto));
 
-        return resultado.Match(
-            response => CreatedAtAction(nameof(SignUp), response),
-            error => error.ToHttpResult<AuthResponseDto>()
-        );
+        return resultado switch {
+            AuthResponseDto response => CreatedAtAction(nameof(SignUp), response),
+            DomainError error => error.ToHttpResult<AuthResponseDto>()
+        };
     }
 
     /// <summary>
@@ -57,10 +57,10 @@ public class AuthController(
 
         Result<AuthResponseDto, DomainError> resultado = await mediator.Send(new SignInCommand(dto));
 
-        return resultado.Match(
-            response => response,
-            error => error.ToHttpResult<AuthResponseDto>()
-        );
+        return resultado switch {
+            AuthResponseDto response => response,
+            DomainError error => error.ToHttpResult<AuthResponseDto>()
+        };
     }
 
     /// <summary>
@@ -131,9 +131,9 @@ public class AuthController(
 
         Result<AuthResponseDto, DomainError> resultado = await authService.LoginExternalAsync(externalLogin);
 
-        return resultado.Match(
-            response => response,
-            error => error.ToHttpResult<AuthResponseDto>()
-        );
+        return resultado switch {
+            AuthResponseDto response => response,
+            DomainError error => error.ToHttpResult<AuthResponseDto>()
+        };
     }
 }

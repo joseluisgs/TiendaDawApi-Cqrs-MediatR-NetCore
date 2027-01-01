@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using Moq;
 using TiendaApi.Api.Dtos.Productos;
@@ -28,8 +28,11 @@ public class GetProductosByCategoriaQueryHandlerTests {
         Result<IEnumerable<ProductoDto>, DomainError> result =
             await handler.Handle(new GetProductosByCategoriaQuery(1), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().HaveCount(1);
+        var x = result switch {
+            IEnumerable<ProductoDto> v => v,
+            DomainError e => throw new InvalidOperationException($"Se esperaba éxito, llegó: {e.Message}")
+        };
+        x.Should().HaveCount(1);
         // La validación de existencia sigue en PostgreSQL (write model).
         categoriaRepo.Verify(r => r.FindByIdAsync(1), Times.Once);
     }
@@ -46,7 +49,7 @@ public class GetProductosByCategoriaQueryHandlerTests {
         Result<IEnumerable<ProductoDto>, DomainError> result =
             await handler.Handle(new GetProductosByCategoriaQuery(999), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
+        (result is DomainError).Should().BeTrue("se esperaba error");
         service.Verify(s => s.GetByCategoriaIdAsync(It.IsAny<long>()), Times.Never);
     }
 }

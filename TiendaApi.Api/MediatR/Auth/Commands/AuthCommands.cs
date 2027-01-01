@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Dtos.Usuarios;
 using TiendaApi.Api.Errors;
@@ -24,10 +24,6 @@ public class SignUpCommandHandler(
     public async Task<Result<AuthResponseDto, DomainError>> Handle(
         SignUpCommand request, CancellationToken cancellationToken) {
         Result<AuthResponseDto, DomainError> result = await authService.SignUpAsync(request.Dto);
-        if (result.IsFailure) {
-            return result;
-        }
-
         return result;
     }
 }

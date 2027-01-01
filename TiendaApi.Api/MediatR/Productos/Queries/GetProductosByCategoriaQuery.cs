@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Dtos.Productos;
 using TiendaApi.Api.Errors;
@@ -30,11 +30,11 @@ public class GetProductosByCategoriaQueryHandler(
         GetProductosByCategoriaQuery request, CancellationToken cancellationToken) {
         Categoria? categoria = await categoriaRepository.FindByIdAsync(request.CategoriaId);
         if (categoria is null) {
-            return Result.Failure<IEnumerable<ProductoDto>, DomainError>(
-                ProductoError.CategoriaNoEncontrada(request.CategoriaId));
+            return 
+                ProductoError.CategoriaNoEncontrada(request.CategoriaId);
         }
 
         IEnumerable<ProductoDto> dtos = await service.GetByCategoriaIdAsync(request.CategoriaId);
-        return Result.Success<IEnumerable<ProductoDto>, DomainError>(dtos);
+        return dtos;
     }
 }

@@ -3,6 +3,9 @@ using System.Runtime.InteropServices;
 using Serilog;
 
 namespace TiendaApi.Api.Infrastructures;
+// Alias: el namespace propio TiendaApi.Api.Results (union type ROP) tapa al
+// Results de ASP.NET — declarado AQUÍ (dentro del namespace) gana el alias.
+using Results = Microsoft.AspNetCore.Http.Results;
 
 /// <summary>
 ///     Endpoint GET /version que devuelve información de la versión de la API.

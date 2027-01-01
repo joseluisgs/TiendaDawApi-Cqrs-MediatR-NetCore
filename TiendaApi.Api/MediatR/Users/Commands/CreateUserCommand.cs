@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentValidation;
 using FluentValidation.Results;
 using MediatR;
@@ -36,17 +36,17 @@ public class CreateUserCommandHandler(
             var errors = validationResult.Errors
                 .GroupBy(e => e.PropertyName)
                 .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
-            return Result.Failure<UserDto, DomainError>(UsuarioError.ValidacionConCampos(errors));
+            return UsuarioError.ValidacionConCampos(errors);
         }
 
         User? existingUser = await repository.FindByUsernameAsync(request.Dto.Username);
         if (existingUser is not null) {
-            return Result.Failure<UserDto, DomainError>(UsuarioError.UsernameExistente(request.Dto.Username));
+            return UsuarioError.UsernameExistente(request.Dto.Username);
         }
 
         User? existingEmail = await repository.FindByEmailAsync(request.Dto.Email);
         if (existingEmail is not null) {
-            return Result.Failure<UserDto, DomainError>(UsuarioError.EmailExistente(request.Dto.Email));
+            return UsuarioError.EmailExistente(request.Dto.Email);
         }
 
         string passwordHash = BCrypt.Net.BCrypt.HashPassword(request.Dto.Password, 11);
@@ -58,6 +58,6 @@ public class CreateUserCommandHandler(
         await cacheService.RemoveAsync($"usuarios:{saved.Id}");
 
         await mediator.Publish(new UsuarioRegistradoNotification(dto), cancellationToken);
-        return Result.Success<UserDto, DomainError>(dto);
+        return dto;
     }
 }

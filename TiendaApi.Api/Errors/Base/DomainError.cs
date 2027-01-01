@@ -2,8 +2,13 @@ namespace TiendaApi.Api.Errors;
 
 /// <summary>
 ///     Clase base para errores del dominio.
+///     🎓 <b>`closed`</b> (UD02 · EXP-01): el compilador conoce el árbol
+///     completo — los switches sobre errores pueden ir <b>sin rama `_`</b> y,
+///     al añadir una hoja nueva, CS8509 obliga a repasar todos (los proyectos
+///     tienen <c>TreatWarningsAsErrors</c>, así que es error de compilación).
+///     Nadie fuera de este ensamblado puede derivar de <c>DomainError</c>.
 /// </summary>
-public abstract record DomainError(string Message) {
+public closed record DomainError(string Message) {
     /// <summary>Representación formateada del error.</summary>
     public override string ToString() {
         return $"{GetType().Name}: {Message}";

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Dtos.Common;
 using TiendaApi.Api.Dtos.Productos;
@@ -24,6 +24,6 @@ public class GetAllProductosQueryHandler(IProductoService service)
     public async Task<Result<PagedResult<ProductoDto>, DomainError>> Handle(
         GetAllProductosQuery request, CancellationToken cancellationToken) {
         PagedResult<ProductoDto> pagedResult = await service.GetPagedAsync(request.Filter);
-        return Result.Success<PagedResult<ProductoDto>, DomainError>(pagedResult);
+        return pagedResult;
     }
 }

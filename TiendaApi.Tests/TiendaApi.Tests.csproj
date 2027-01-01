@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <IsPackable>false</IsPackable>
         <GenerateDocumentationFile>false</GenerateDocumentationFile>
         <!-- HotChocolate 16 inyecta HotChocolate.Types.Composite (clase 'Is') que colisiona con NUnit.Framework.Is -->
@@ -16,7 +16,6 @@
         <!-- Versiones centralizadas en Directory.Packages.props -->
         <PackageReference Include="coverlet.collector"/>
         <PackageReference Include="coverlet.msbuild"/>
-        <PackageReference Include="CSharpFunctionalExtensions"/>
         <PackageReference Include="FluentAssertions"/>
         <PackageReference Include="HotChocolate.AspNetCore"/>
         <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing"/>

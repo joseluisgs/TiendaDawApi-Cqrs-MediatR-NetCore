@@ -91,19 +91,16 @@
         {
             await SignalRService.ConnectPedidosAsync();
         }
-        StateHasChanged();
     }
 
     private async Task DisconnectAsync()
     {
         await SignalRService.DisconnectAsync();
-        StateHasChanged();
     }
 
     private void ClearMessages()
     {
         messages = "";
-        StateHasChanged();
     }
 
     private void HandleMessageReceived(string message)

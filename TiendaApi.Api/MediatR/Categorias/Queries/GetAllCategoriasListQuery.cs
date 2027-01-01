@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Dtos.Categorias;
 using TiendaApi.Api.Errors;
@@ -24,6 +24,6 @@ public class GetAllCategoriasListQueryHandler(ICategoriaRepository repository)
         GetAllCategoriasListQuery request, CancellationToken cancellationToken) {
         IEnumerable<Categoria> categorias = await repository.FindAllAsync();
         var dtos = categorias.Select(c => c.ToDto()).ToList();
-        return Result.Success<IReadOnlyList<CategoriaDto>, DomainError>(dtos);
+        return dtos;
     }
 }

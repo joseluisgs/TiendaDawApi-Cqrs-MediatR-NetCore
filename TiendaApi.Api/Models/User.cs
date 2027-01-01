@@ -5,7 +5,7 @@ namespace TiendaApi.Api.Models;
 
 /// <summary>
 ///     Entidad de usuario que representa un usuario.
-///     Hereda de IdentityUser&lt;long&gt; para soportar ASP.NET Core Identity.
+///     Hereda de IdentityUser (clave long) para soportar ASP.NET Core Identity.
 ///     Autenticación con email/password (BCrypt en modo Custom, PBKDF2 en modo Identity).
 ///     Roles: USER, ADMIN.
 /// </summary>
@@ -66,7 +66,7 @@ public class User : IdentityUser<long>, ITimestamped {
     /// <summary>
     ///     Obtiene la URL completa del avatar normalizada.
     /// </summary>
-    /// <returns>URL lista para usar en &lt;img src&gt;.</returns>
+    /// <returns>URL lista para usar en la etiqueta img.</returns>
     public string GetAvatarUrl() {
         if (string.IsNullOrEmpty(Avatar)) {
             return AVATAR_DEFAULT;

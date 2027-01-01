@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using Microsoft.AspNetCore.Identity;
 using TiendaApi.Api.Dtos.Auth;
 using TiendaApi.Api.Dtos.Usuarios;
@@ -47,15 +47,15 @@ public class IdentityAuthService(
             logger.LogWarning("SignUp falló: {Errors}", errors);
 
             if (result.Errors.Any(e => e.Code.Contains("Duplicate"))) {
-                return Result.Failure<AuthResponseDto, DomainError>(AuthErrors.EmailExistente(dto.Email));
+                return AuthErrors.EmailExistente(dto.Email);
             }
 
-            return Result.Failure<AuthResponseDto, DomainError>(
-                new BusinessRuleError(errors));
+            return 
+                new BusinessRuleError(errors);
         }
 
         logger.LogInformation("Usuario Identity creado: {Email}", dto.Email);
-        return Result.Success<AuthResponseDto, DomainError>(GenerateAuthResponse(user));
+        return GenerateAuthResponse(user);
     }
 
     /// <summary>
@@ -69,18 +69,18 @@ public class IdentityAuthService(
 
         if (user is null) {
             logger.LogWarning("SignIn falló: usuario no encontrado");
-            return Result.Failure<AuthResponseDto, DomainError>(AuthErrors.CredencialesInvalidas());
+            return AuthErrors.CredencialesInvalidas();
         }
 
         SignInResult result = await signInManager.CheckPasswordSignInAsync(user, dto.Password, false);
 
         if (!result.Succeeded) {
             logger.LogWarning("SignIn falló: contraseña inválida");
-            return Result.Failure<AuthResponseDto, DomainError>(AuthErrors.CredencialesInvalidas());
+            return AuthErrors.CredencialesInvalidas();
         }
 
         logger.LogInformation("SignIn exitoso: {Email}", user.Email);
-        return Result.Success<AuthResponseDto, DomainError>(GenerateAuthResponse(user));
+        return GenerateAuthResponse(user);
     }
 
     /// <summary>
@@ -90,8 +90,8 @@ public class IdentityAuthService(
         logger.LogInformation("Login externo (Identity) con {Provider}", info.LoginProvider);
 
         if (string.IsNullOrWhiteSpace(info.Email)) {
-            return Result.Failure<AuthResponseDto, DomainError>(
-                new BusinessRuleError("El proveedor no devolvió email"));
+            return 
+                new BusinessRuleError("El proveedor no devolvió email");
         }
 
         User? user = await userManager.FindByEmailAsync(info.Email);
@@ -113,7 +113,7 @@ public class IdentityAuthService(
             await userManager.AddLoginAsync(user, loginInfo);
         }
 
-        return Result.Success<AuthResponseDto, DomainError>(GenerateAuthResponse(user));
+        return GenerateAuthResponse(user);
     }
 
     /// <summary>

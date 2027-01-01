@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using Microsoft.AspNetCore.OutputCaching;
 using TiendaApi.Api.Dtos.Pedidos;
@@ -35,13 +35,13 @@ public class UpdatePedidoEstadoCommandHandler(
             PedidoEstado.CANCELADO
         };
         if (!validEstados.Contains(request.NuevoEstado)) {
-            return Result.Failure<PedidoDto, DomainError>(PedidoError.EstadoInvalido(request.NuevoEstado,
-                validEstados));
+            return PedidoError.EstadoInvalido(request.NuevoEstado,
+                validEstados);
         }
 
         Pedido? pedido = await repository.FindByIdAsync(request.Id);
         if (pedido is null) {
-            return Result.Failure<PedidoDto, DomainError>(PedidoError.NotFound(request.Id));
+            return PedidoError.NotFound(request.Id);
         }
 
         pedido.Estado = request.NuevoEstado;
@@ -54,6 +54,6 @@ public class UpdatePedidoEstadoCommandHandler(
         await cacheService.RemoveAsync($"pedidos:{request.Id}");
         await outputCacheStore.EvictByTagAsync("pedidos", cancellationToken);
 
-        return Result.Success<PedidoDto, DomainError>(dto);
+        return dto;
     }
 }

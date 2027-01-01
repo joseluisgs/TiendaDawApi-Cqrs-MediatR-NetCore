@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Errors;
 using TiendaApi.Api.Errors.Usuarios;
@@ -12,7 +12,7 @@ namespace TiendaApi.Api.MediatR.Users.Commands;
 ///     Comando para eliminar un usuario.
 /// </summary>
 public record DeleteUserCommand(long Id)
-    : IRequest<UnitResult<DomainError>>;
+    : IRequest<Result<bool, DomainError>>;
 
 /// <summary>
 ///     Handler del comando DeleteUserCommand.
@@ -20,13 +20,13 @@ public record DeleteUserCommand(long Id)
 public class DeleteUserCommandHandler(
     IUserRepository repository,
     ICacheService cacheService)
-    : IRequestHandler<DeleteUserCommand, UnitResult<DomainError>> {
+    : IRequestHandler<DeleteUserCommand, Result<bool, DomainError>> {
     /// <inheritdoc />
-    public async Task<UnitResult<DomainError>> Handle(
+    public async Task<Result<bool, DomainError>> Handle(
         DeleteUserCommand request, CancellationToken cancellationToken) {
         User? user = await repository.FindByIdAsync(request.Id);
         if (user is null or { IsDeleted: true }) {
-            return UnitResult.Failure<DomainError>(UsuarioError.NotFound(request.Id));
+            return UsuarioError.NotFound(request.Id);
         }
 
         user.IsDeleted = true;
@@ -35,6 +35,6 @@ public class DeleteUserCommandHandler(
         await cacheService.RemoveAsync($"usuarios:{request.Id}");
 
 
-        return UnitResult.Success<DomainError>();
+        return true;
     }
 }

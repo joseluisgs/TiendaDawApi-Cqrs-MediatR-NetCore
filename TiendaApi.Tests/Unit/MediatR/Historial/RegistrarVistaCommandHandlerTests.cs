@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using FluentAssertions;
 using FluentAssertions.Specialized;
 using Microsoft.Extensions.Logging;
@@ -28,23 +28,23 @@ public class RegistrarVistaCommandHandlerTests {
 
     [Test]
     public async Task Handle_RegistroOk_DevuelveSuccess() {
-        _service.Setup(s => s.RegistrarVistaAsync(2, 1)).ReturnsAsync(UnitResult.Success<DomainError>());
+        _service.Setup(s => s.RegistrarVistaAsync(2, 1)).ReturnsAsync(true);
 
-        UnitResult<DomainError> result = await _handler.Handle(new RegistrarVistaCommand(2, 1), CancellationToken.None);
+        Result<bool, DomainError> result = await _handler.Handle(new RegistrarVistaCommand(2, 1), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        (result is DomainError).Should().BeFalse("se esperaba éxito");
     }
 
     [Test]
     public async Task Handle_ProductoNoExiste_DevuelveNotFoundDePostgres() {
         _service.Setup(s => s.RegistrarVistaAsync(2, 999))
-            .ReturnsAsync(UnitResult.Failure<DomainError>(ProductoError.NotFound(999)));
+            .ReturnsAsync(ProductoError.NotFound(999));
 
-        UnitResult<DomainError> result =
+        Result<bool, DomainError> result =
             await _handler.Handle(new RegistrarVistaCommand(2, 999), CancellationToken.None);
 
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().BeOfType<NotFoundError>();
+        if (result is not DomainError error) throw new InvalidOperationException("Se esperaba un error");
+        error.Should().BeOfType<NotFoundError>();
     }
 
     [Test]
@@ -61,11 +61,11 @@ public class RegistrarVistaCommandHandlerTests {
             historialRepository.Object,
             Mock.Of<ILogger<HistorialService>>()));
 
-        Func<Task<UnitResult<DomainError>>> act = async () =>
+        Func<Task<Result<bool, DomainError>>> act = async () =>
             await handler.Handle(new RegistrarVistaCommand(2, 1), CancellationToken.None);
-        AndWhichConstraint<GenericAsyncFunctionAssertions<UnitResult<DomainError>>, UnitResult<DomainError>> result =
+        AndWhichConstraint<GenericAsyncFunctionAssertions<Result<bool, DomainError>>, Result<bool, DomainError>> result =
             await act.Should().NotThrowAsync();
 
-        result.Which.IsSuccess.Should().BeTrue();
+        (result.Which is DomainError).Should().BeFalse("se esperaba éxito");
     }
 }

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+using TiendaApi.Api.Results;
 using MediatR;
 using TiendaApi.Api.Dtos.Common;
 using TiendaApi.Api.Dtos.Pedidos;
@@ -29,11 +29,11 @@ public class GetAllPedidosQueryHandler(IPedidosRepository repository)
         int page = Math.Max(request.Page, 0);
 
         (IEnumerable<Pedido> pedidos, int totalCount) = await repository.FindAllPagedAsync(page, size);
-        return Result.Success<PagedResult<PedidoDto>, DomainError>(new PagedResult<PedidoDto> {
+        return new PagedResult<PedidoDto> {
             Items = pedidos.ToDtoList(),
             TotalCount = totalCount,
             Page = page + 1,
             PageSize = size
-        });
+        };
     }
 }
