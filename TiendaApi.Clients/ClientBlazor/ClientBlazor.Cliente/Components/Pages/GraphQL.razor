@@ -148,7 +148,7 @@
     /// <summary>Llama al servicio GraphQL para ejecutar la operación solicitada.</summary>
     private async Task ExecuteAsync()
     {
-        isExecuting = true; responseText = ""; StateHasChanged();
+        isExecuting = true; responseText = "";
         try {
             var result = (tipo == "query") ? await GraphQLService.ExecuteQueryAsync<object>(query) : await GraphQLService.ExecuteMutationAsync<object>(query);
             if (result.IsSuccess) {
@@ -159,7 +159,7 @@
                 NotificationStore.Error(result.Error.Message);
             }
         } catch (Exception ex) { responseText = "ERROR: " + ex.Message; }
-        finally { isExecuting = false; StateHasChanged(); }
+        finally { isExecuting = false; }
     }
 
     /// <summary>Inicia una suscripción real mediante el observable del servicio.</summary>
@@ -170,7 +170,6 @@
         subscription?.Dispose();
         subscriptionRunning = true;
         subscriptionEvents = "[" + DateTime.Now.ToString("HH:mm:ss") + "] Conectado a GraphQL (" + subscriptionType + ")\n";
-        StateHasChanged();
         try {
             string q = "";
             if (subscriptionType == "OnProductoCreado") q = "subscription { onProductoCreado { productoId nombre } }";
@@ -196,6 +195,6 @@
     /// <summary>Detiene y libera la suscripción activa.</summary>
     private void StopSubscription() { subscription?.Dispose(); subscriptionRunning = false; }
     /// <summary>Limpia el log de eventos.</summary>
-    private void ClearSubscriptions() { subscriptionEvents = ""; StateHasChanged(); }
+    private void ClearSubscriptions() { subscriptionEvents = ""; }
     private void LoadSampleQuery() => GenerateQuery();
 }

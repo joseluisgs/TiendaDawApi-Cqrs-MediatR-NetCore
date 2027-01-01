@@ -86,7 +86,6 @@
         if (isLoading) return;
 
         isLoading = true;
-        StateHasChanged();
 
         try
         {
@@ -113,7 +112,6 @@
         finally
         {
             isLoading = false;
-            StateHasChanged();
         }
     }
 }

@@ -136,7 +136,7 @@
     {
         if (NeedsId() && id <= 0) { NotificationStore.Warning("ID no válido"); return; }
         
-        isExecuting = true; responseText = ""; StateHasChanged();
+        isExecuting = true; responseText = "";
         try
         {
             Result<object, DomainError> result = recurso == "productos" 
@@ -155,7 +155,7 @@
             }
         }
         catch (Exception ex) { responseText = $"ERROR: {ex.Message}"; }
-        finally { isExecuting = false; StateHasChanged(); }
+        finally { isExecuting = false; }
     }
 
     private async Task<Result<object, DomainError>> ExecuteProductoOperation()

@@ -1,5 +1,5 @@
 # Build stage
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Build argument
@@ -26,7 +26,7 @@ COPY TiendaApi.Tests/ ./TiendaApi.Tests/
 RUN dotnet publish TiendaApi.Api/TiendaApi.csproj -c $BUILD_CONFIGURATION -o /app/publish --no-restore
 
 # Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
 # curl es necesario para el HEALTHCHECK (y para el healthcheck de docker-compose.prod)

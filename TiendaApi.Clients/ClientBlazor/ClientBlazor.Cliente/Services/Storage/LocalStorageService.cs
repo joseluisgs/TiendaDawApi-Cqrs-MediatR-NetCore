@@ -8,12 +8,26 @@ public class LocalStorageService(IJSRuntime jsRuntime) : ILocalStorageService {
     /// <inheritdoc cref="ILocalStorageService.SetItemAsync{T}(string, T)" />
     public async Task SetItemAsync<T>(string key, T value) {
         var json = JsonSerializer.Serialize(value);
-        await jsRuntime.InvokeVoidAsync("localStorage.setItem", key, json);
+        // BL0016: la interop JS puede fallar (almacenamiento deshabilitado,
+        // cuota llena, contexto privado) — mejor degradar en silencio que
+        // tumbar la página; el propio GetItemAsync ya trataba sus fallos.
+        try {
+            await jsRuntime.InvokeVoidAsync("localStorage.setItem", key, json);
+        } catch (Exception ex) {
+            Console.WriteLine($"[LocalStorage] No se pudo guardar {key}: {ex.Message}");
+        }
     }
 
     /// <inheritdoc cref="ILocalStorageService.GetItemAsync{T}(string)" />
     public async Task<T?> GetItemAsync<T>(string key) {
-        var json = await jsRuntime.InvokeAsync<string?>("localStorage.getItem", key);
+        string? json;
+        try {
+            json = await jsRuntime.InvokeAsync<string?>("localStorage.getItem", key);
+        } catch (Exception ex) {
+            Console.WriteLine($"[LocalStorage] No se pudo leer {key}: {ex.Message}");
+            return default;
+        }
+
         if (string.IsNullOrEmpty(json)) return default;
 
         try {
@@ -25,11 +39,19 @@ public class LocalStorageService(IJSRuntime jsRuntime) : ILocalStorageService {
 
     /// <inheritdoc cref="ILocalStorageService.RemoveItemAsync(string)" />
     public async Task RemoveItemAsync(string key) {
-        await jsRuntime.InvokeVoidAsync("localStorage.removeItem", key);
+        try {
+            await jsRuntime.InvokeVoidAsync("localStorage.removeItem", key);
+        } catch (Exception ex) {
+            Console.WriteLine($"[LocalStorage] No se pudo eliminar {key}: {ex.Message}");
+        }
     }
 
     /// <inheritdoc cref="ILocalStorageService.ClearAsync" />
     public async Task ClearAsync() {
-        await jsRuntime.InvokeVoidAsync("localStorage.clear");
+        try {
+            await jsRuntime.InvokeVoidAsync("localStorage.clear");
+        } catch (Exception ex) {
+            Console.WriteLine($"[LocalStorage] No se pudo vaciar el almacén: {ex.Message}");
+        }
     }
 }
