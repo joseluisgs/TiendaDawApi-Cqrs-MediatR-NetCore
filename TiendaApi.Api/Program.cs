@@ -82,9 +82,6 @@ services.AddRealtimeSignalR();
 // GraphQL
 services.AddGraphQL(environment);
 
-// AutoMapper
-services.AddAutoMapper();
-
 // Health Checks (sondeo de dependencias en /health)
 services.AddHealthChecks(environment);
 
